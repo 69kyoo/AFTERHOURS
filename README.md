@@ -43,6 +43,20 @@ One Node process then serves the game, the API and the multiplayer server on htt
 
 Every push to `main` publishes the client to https://ps2.vendordeb.hu through `.github/workflows/pages.yml`. Pages cannot run the game server, so that site is **single-player**: garages are saved in the browser, and there are no accounts. For multiplayer there, host `server/` on a Node host, set its `CLIENT_ORIGINS` to `https://ps2.vendordeb.hu`, set the repository variable `VITE_SERVER` to its https address, and run the workflow again.
 
+### Free game server on Oracle Cloud
+
+1. Create an Oracle Cloud Free Tier account. Pick a home region near the players: free servers only run there.
+2. Open **Cloud Shell** in the Oracle console and run:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/69kyoo/AFTERHOURS/main/deploy/oracle.sh | bash -s -- play.vendordeb.hu
+   ```
+
+3. Add the DNS record it prints. HTTPS starts by itself once the record works.
+4. Check it with `npx tsx tools/online.ts https://play.vendordeb.hu https://ps2.vendordeb.hu`, then set `VITE_SERVER` as above.
+
+`deploy/oracle.sh` creates the server; `deploy/install.sh` sets up any Ubuntu 24.04 machine. The game restarts after crashes and reboots. Every night at 04:30 `deploy/nightly.sh` backs up the database, keeping 14 copies on the same disk, and installs the newest `main`, going back if it does not start. GitHub runs the installer on a clean Arm Ubuntu machine after every change (`.github/workflows/server.yml`). `deploy/oracle.sh` has only been run against a stand-in for Oracle, not a real account.
+
 ## Controls
 
 All keys can be changed in Settings, Controls.
