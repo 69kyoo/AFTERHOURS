@@ -19,7 +19,7 @@ export const BADGES: Partial<Record<CarId, Badge>> = {
   tofu: { mark: 'suzuki', left: 'SUZUKI', right: 'WAGON R+', front: [0.728, 0.062], rear: [0.93, 0.05], text: 0.93 },
   tsubame: { mark: 'suzuki', left: 'SUZUKI', right: 'SWIFT', front: [0.695, 0.066], rear: [0.92, 0.058], text: 0.87 },
   virgola: { mark: 'fiat', left: 'PUNTO', right: 'GT', front: [0.595, 0.048], rear: [0.88, 0.042], text: 0.86 },
-  arany: { mark: 'vw', left: 'PASSAT', right: 'TDI', front: [0.622, 0.066], rear: [0.936, 0.044], text: 0.925, tx: 0.42, font: '700' },
+  arany: { mark: 'vw', left: 'PASSAT', right: '1.9 PD', front: [0.622, 0.066], rear: [0.936, 0.044], text: 0.925, tx: 0.42, font: '700' },
   kurier: { mark: 'vw', left: 'Transporter', right: 'TDI', front: [0.83, 0.105], rear: [1.0, 0.07], text: 1.0, font: '700' },
   hajdu: { mark: 'volvo', left: 'VOLVO', right: 'CIVIS 12', front: [0.645, 0.085], rear: [1.44, 0.06], text: 1.25, ink: '#3a3e48' },
 };
