@@ -34,8 +34,9 @@ Plain three.js with React only for menus. React Three Fiber and Drei were consid
 
 - The city is one material and one texture array, merged into chunks of about 96 m with quantised attributes. Light from lamps and signs is baked at load.
 - Visibility: frustum, a horizon occlusion test, a distance limit for small props, and separate handling inside the garage.
-- Cars are original and generated in code (`car/body.ts`), because body kits, wide arches, vinyls and paint all depend on knowing the shape. `car/shapes.ts` holds the lamp, grille and intake outlines, used by both the mesh (recesses, domed lenses) and the painter (`car/skin.ts`). Your own car gets a 2048 px skin, others 1024.
+- Vehicles are generated in code (cars in `car/body.ts`, van and bus in `car/boxy.ts` and `car/boxskin.ts`, scooter in `car/scooter.ts`, makers' badges in `car/badges.ts`), because body kits, wide arches, vinyls and paint all depend on knowing the shape. `car/shapes.ts` holds the lamp, grille and intake outlines, used by both the mesh (recesses, domed lenses) and the painter (`car/skin.ts`). Your own car gets a 2048 px skin, others 1024.
 - Crash cinematics: `Game.watchCrash` compares speed with the last 8 ticks and starts `CrashCam` above a 9 m/s loss. Offline the frame time fed to the simulation is scaled down for slow motion. Online the server owns time, so only the camera changes.
+- Each vehicle's collision shape and door position come from `shared/sim/hull.ts`. The rider's poses on the scooter are in `character/rider.ts`.
 - Garage camera angles, and which part goes to which angle, are data in `game/views.ts`.
 - Trees are instanced meshes near the camera, then one-quad impostors baked from the same meshes. Wind is in the vertex shader.
 - Cars and people have three detail levels. Particles, skid marks and glows are pooled in fixed buffers.
@@ -43,4 +44,4 @@ Plain three.js with React only for menus. React Three Fiber and Drei were consid
 
 ## Audio
 
-`audio/dsp.ts` synthesises each car per cylinder in an AudioWorklet: firing order, exhaust pipe resonance, intake, mechanical noise, turbo spool, flutter and blow-off, wastegate, limiter, pops, nitro, purge, tyres. The six cars differ in cylinder count, firing pattern, pipes and induction, not in pitch alone. Parts you fit change it. The nearest cars get full voices, and the garage adds reverb.
+`audio/dsp.ts` synthesises each car per cylinder in an AudioWorklet: firing order, exhaust pipe resonance, intake, mechanical noise, turbo spool, flutter and blow-off, wastegate, limiter, pops, nitro, purge, tyres. The combustion engines differ in cylinder count, firing pattern, pipes and induction, not in pitch alone. Diesels add knock, the bus adds air brakes, and the scooter is a separate hub-motor voice that is silent at rest. Parts you fit change it. The nearest cars get full voices, and the garage adds reverb.

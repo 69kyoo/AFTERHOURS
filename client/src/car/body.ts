@@ -3,7 +3,8 @@ import type { VehicleBuild } from '@shared/build.ts';
 import { CARS } from '@shared/cars.ts';
 import { clamp, lerp, smoothstep } from '@shared/math.ts';
 import { Geo, type V3 } from '../render/geo.ts';
-import { GRILLE, LAMPS, MOUTH, SHAPES, TAILS } from './shapes.ts';
+import { addBadges } from './badges.ts';
+import { GRILLE, LAMPS, MOUTH, SHAPES, TAILS, type ShapeId } from './shapes.ts';
 
 /** Skin atlas layout (1024 px square), shared by the geometry's UVs and the painter in skin.ts. */
 export const ATLAS = 1024, SIDE_H = 1.1;
@@ -11,11 +12,11 @@ export const REGION = { left: [0, 0, 1024, 256], right: [0, 256, 1024, 256], top
 export const SWATCH = { paint: 0, paint2: 1, black: 2, chrome: 3, carbon: 4, dark: 5, red: 6, grey: 7, neon: 8, roof: 9 } as const;
 const sw = (k: keyof typeof SWATCH): [number, number] => [(SWATCH[k] * 64 + 32) / ATLAS, 1 - 992 / ATLAS];
 
-export interface BodyDims { z0: number; z1: number; w: number; length: number; axF: number; axR: number; exhausts: V3[]; heads: V3[]; tails: V3[]; purge: V3[]; roofY: number; driver: V3; hood: V3 }
+export interface BodyDims { z0: number; z1: number; w: number; length: number; axF: number; axR: number; exhausts: V3[]; heads: V3[]; tails: V3[]; purge: V3[]; roofY: number; driver: V3; hood: V3; /** Steering wheel centre, tilt and size when it is not the car default. */ helm?: { at: V3; tilt: number; size: number } }
 
 /** Builds the painted shell, the glass and the interior for a build. `lod` 0 is the hero mesh, 2 is for the far end of the street. */
 export function buildBody(b: VehicleBuild, lod: 0 | 1 | 2) {
-  const spec = CARS[b.car], sh = SHAPES[b.car], v = b.v, wb = spec.wheelbase, R = spec.wheelRadius;
+  const spec = CARS[b.car], sh = SHAPES[b.car as ShapeId], v = b.v, wb = spec.wheelbase, R = spec.wheelRadius;
   const zf = wb / 2 + sh.ohF, zr = -wb / 2 - sh.ohR, w = spec.width / 2, L = zf - zr;
   const kitF = v.frontBumper, kitR = v.rearBumper;
   const sill = 0.2 - (v.skirts > 0 ? 0.02 : 0), bF = [0.22, 0.17, 0.14, 0.13][kitF], bR = [0.26, 0.2, 0.19, 0.27][kitR];
@@ -109,14 +110,25 @@ export function buildBody(b: VehicleBuild, lod: 0 | 1 | 2) {
     }
   };
   for (const s of [1, -1]) {
-    const S = sh.doors === 4 ? [0, 0.045, 0.42, 0.45, 0.77, 0.79, 0.92, 1] : sh.bPillar ? [0, 0.045, 0.51, 0.55, 0.9, 1] : [0, 0.04, 0.52, 0.53, 0.89, 1];
-    cells((q, t) => { const zb = lerp(sh.cowlZ, sh.deckZ, q), zt = lerp(sh.roofF, sh.roofR, q), k = t ** 1.12; return [s * (lerp(beltX(zb), wr, k) + 0.034 * Math.sin(Math.PI * t)), lerp(ysh(zb) + H, roofEdge + 0.012 * Math.sin(Math.PI * q), t), lerp(zb, zt, t)]; }, S, [0, 0.055, 0.93, 1], (i, j) => j === 1 && i % 2 === 1, s < 0, 2, (i, j) => (j === 0 ? (b.car === 'stern' ? 'chrome' : 'black') : j === 1 && (i === 0 || i === S.length - 2) ? pillar : j === 2 && (i === 0 || i === S.length - 2) ? pillar : 'black'));
+    const S = sh.side ? [0, ...sh.side.flat(), 1] : sh.doors === 4 ? [0, 0.045, 0.42, 0.45, 0.77, 0.79, 0.92, 1] : sh.bPillar ? [0, 0.045, 0.51, 0.55, 0.9, 1] : [0, 0.04, 0.52, 0.53, 0.89, 1];
+    cells((q, t) => { const zb = lerp(sh.cowlZ, sh.deckZ, q), zt = lerp(sh.roofF, sh.roofR, q), k = t ** 1.12; return [s * (lerp(beltX(zb), wr, k) + 0.034 * Math.sin(Math.PI * t)), lerp(ysh(zb) + H, roofEdge + 0.012 * Math.sin(Math.PI * q), t), lerp(zb, zt, t)]; }, S, [0, 0.055, 0.93, 1], (i, j) => j === 1 && i % 2 === 1, s < 0, 2, (i, j) => (j === 0 ? (b.car === 'stern' ? 'chrome' : 'black') : sh.pillars && v.twoTone !== 2 ? (i % 2 === 0 ? sh.pillars[i / 2] : sh.frame ?? 'black') : j === 1 && (i === 0 || i === S.length - 2) ? pillar : j === 2 && (i === 0 || i === S.length - 2) ? pillar : 'black'));
   }
   const pane = (front: boolean) => (q: number, t: number): V3 => {
     const a = q, zb = front ? sh.cowlZ : sh.deckZ, zt = front ? sh.roofF : sh.roofR, bow = 1 - a * a, d = front ? 1 : -1, xb = beltX(zb);
     return [a * lerp(xb, wr, t), lerp(topY(zb, Math.abs(a) * 0.9) + H * 0.3 + (Math.abs(a) > 0.99 ? H * 0.3 : 0), roofEdge + 0.045 * round(a), t) + 0.012 * Math.sin(Math.PI * t), lerp(zb + d * 0.13 * bow, zt + d * 0.05 * bow, t)];
-  }, screen = (front: boolean) => cells(pane(front), [-1, -0.95, 0.95, 1], [0, 0.05, 0.94, 1], (i, j) => i === 1 && j === 1, !front, 6, () => 'black');
+  }, screen = (front: boolean) => { const q = front ? undefined : sh.rear, W = q?.[0] ?? 0.95; cells(pane(front), q ? [-1, -W - 0.025, -W, W, W + 0.025, 1] : [-1, -W, W, 1], q ? [0, q[1] - 0.03, q[1], q[2], 1] : [0, 0.05, 0.94, 1], (i, j) => i === (q ? 2 : 1) && j === (q ? 2 : 1), !front, 6, (i, j) => (q && (i === 0 || i === 4 || j === 0 || j === 3) ? pillar : front && sh.pillars?.[0] === 'paint' && i !== 1 ? pillar : 'black')); };
   screen(true); screen(false);
+  // Lamps that climb the rear pillars beside the glass.
+  if (sh.tail === 'pillar' && v.taillights !== 1 && v.taillights !== 2) {
+    const P = pane(false), n = lod === 2 ? 1 : 5;
+    for (const s of [1, -1]) for (const [out, off] of [[g, 0.016], [lights, 0.022]] as const) {
+      if (out === g) { g.at = sw(v.taillights === 3 ? 'dark' : 'red'); g.color('#ffffff', 1); } else { lights.at = [0.75, 0.04]; lights.color('#ffffff', 1); }
+      const pt = (i: number, a: number, o: number): V3 => { const p = P(s * a, lerp(0.02, 0.86, i / n)); return [p[0] + s * (a > 0.97 ? 0.012 : 0), p[1], p[2] - o]; };
+      out.grid(n, 2, (i, j) => pt(i, [0.8, 0.9, 1][j], [off * 0.4, off, off * 0.5][j]), s > 0); out.grid(n, 1, (i, j) => { const p = pt(i, 1, off * 0.5); return [p[0], p[1], p[2] + (j ? 0.09 : 0)]; }, s > 0);
+      out.grid(1, 1, (i, j) => { const x = [0.56, 0.76][j], y = sh.tailY - 0.07, q = pt(0, [0.8, 1][j], off * 0.5); return i ? q : [s * x, y, warp(zr, x / sideX(zr, y), tOf(y, zr)) - off]; }, s > 0);
+      if (out === g) { g.color('#ffb050', 1); g.grid(1, 1, (i, j) => { const p = P(s * (j ? 0.985 : 0.815), i ? 0.86 : 0.7); return [p[0], p[1], p[2] - 0.02]; }, s > 0); }
+    }
+  }
   g.color('#ffffff', 1);
   const nr = [8, 3, 1][lod], RA = [[-1, -0.95, -0.85, -0.633, -0.317, 0, 0.317, 0.633, 0.85, 0.95, 1], [-1, -0.9, -0.4, 0.4, 0.9, 1], [-1, 0, 1]][lod], nx = RA.length - 1;
   g.grid(nr, nx, (i, j) => { const q = i / nr, a = RA[j], bow = 1 - a * a, z = lerp(sh.roofR - 0.05 * bow, sh.roofF + 0.05 * bow, q); return [a * wr, roofEdge + 0.045 * round(a) + 0.022 * Math.sin(Math.PI * q) * round(a), z, ...uvTop(a * wr, z)]; }, true);
@@ -124,7 +136,7 @@ export function buildBody(b: VehicleBuild, lod: 0 | 1 | 2) {
   if (lod === 0) {
     const P = pane(true), lift = (p: V3): V3 => [p[0], p[1] + 0.012, p[2] + 0.014]; paint('#ffffff', 0.35, 'black'); for (const [a0, a1] of [[-0.62, -0.04], [0.02, 0.6]]) { g.tube(lift(P(a0, 0.015)), lift(P(a1, 0.13)), 0.006, 0.005, 5, false); g.tube(lift(P((a0 + a1) / 2 - 0.12, -0.01)), lift(P((a0 + a1) / 2, 0.07)), 0.008, 0.006, 5, false); }
     const zA = sh.cowlZ - 0.08, zC = -wb / 2 + Ra + 0.09, zm = lerp(sh.cowlZ, sh.deckZ, 0.44), ends = sh.doors === 4 ? [zm, Math.min(zC, sh.deckZ + 0.55)] : [Math.max(zC, lerp(sh.cowlZ, sh.deckZ, 0.55))]; void zA;
-    for (const s of [1, -1]) for (const z of ends) { const zz = z + 0.13, y = ysh(zz) - 0.135; paint('#ffffff', 1, sh.lamp === 'classic' ? 'chrome' : 'paint'); g.box(s * (sideX(zz, y) + 0.012), y, zz, 0.022, 0.026, 0.15, 0.9); }
+    for (const s of [1, -1]) for (const z of ends) { const zz = z + 0.13, y = ysh(zz) - 0.135; paint('#ffffff', 1, sh.lamp === 'classic' ? 'chrome' : sh.darkBumper ? 'black' : 'paint'); g.box(s * (sideX(zz, y) + 0.012), y, zz, 0.022, 0.026, 0.15, 0.9); }
     paint('#ffffff', 0.3, 'black'); const za = sh.roofR + 0.06; g.tube([0, roofEdge + 0.05, za], [0, roofEdge + 0.2, za - 0.13], 0.006, 0.003, 5, false); for (const x of [-0.28, 0.28]) g.box(x, topY(sh.cowlZ + 0.22, 0.3) + 0.006, sh.cowlZ + 0.22, 0.03, 0.012, 0.02);
   }
 
@@ -167,7 +179,9 @@ export function buildBody(b: VehicleBuild, lod: 0 | 1 | 2) {
   // Hood and roof
   const hoodAt = (z: number, a = 0) => topY(z, a);
   if (hi && v.hood === 2) { paint(); const z = lerp(sh.cowlZ, zf, 0.38), y = hoodAt(z); g.grid(4, 4, (i, j) => { const a = i / 2 - 1, q = j / 4; return [a * lerp(0.17, 0.27, q), y + 0.02 + (1 - a ** 4) * lerp(0.115, 0.0, q) + (q > 0 ? 0 : 0), z + 0.2 - q * 0.62]; }); paint('#ffffff', 0, 'dark'); g.quad([-0.165, y - 0.01, z + 0.2], [0.165, y - 0.01, z + 0.2], [0.15, y + 0.125, z + 0.195], [-0.15, y + 0.125, z + 0.195]); }
+  if (hi) addBadges(g, b.car, w, (front, x, y, off) => { const z = front ? zf : zr; return [x, y, warp(z, Math.abs(x) / sideX(z, y), tOf(y, z)) + (front ? off : -off)]; });
   const roofTop = (z: number) => roofEdge + 0.045 + 0.022 * Math.sin(Math.PI * clamp((z - sh.roofR) / (sh.roofF - sh.roofR), 0, 1));
+  if (hi && sh.rails && v.roof !== 2) for (const s of [1, -1]) { paint('#ffffff', 0.4, 'black'); const x = s * wr * 0.9, n = 6, za = sh.roofF - 0.12, zb = sh.roofR + 0.08, P = (i: number): V3 => [x, roofTop(lerp(za, zb, i / n)) - 0.03 + 0.075 * Math.min(1, Math.sin((i / n) * Math.PI) * 2.4), lerp(za, zb, i / n)]; for (let i = 0; i < n; i++) g.tube(P(i), P(i + 1), 0.016, 0.016, 6, false); }
   if (hi && v.roof === 1) { paint(); const z = sh.roofF - 0.16; g.box(0, roofTop(z) + 0.035, z, 0.3, 0.075, 0.32, 0.8); paint('#ffffff', 0, 'dark'); g.box(0, roofTop(z) + 0.034, z + 0.15, 0.24, 0.05, 0.03); }
   if (hi && v.roof === 2) { paint('#ffffff', 0.3, 'black'); for (const x of [-0.42, 0.42]) { g.tube([x, roofTop(sh.roofF) + 0.07, sh.roofF - 0.05], [x, roofTop(sh.roofR) + 0.07, sh.roofR + 0.05], 0.014, 0.014, 6); for (const q of [0.1, 0.9]) { const z = lerp(sh.roofF, sh.roofR, q); g.box(x, roofTop(z) + 0.03, z, 0.03, 0.08, 0.05); } } for (let i = 0; i < 6; i++) { const z = lerp(sh.roofF - 0.1, sh.roofR + 0.1, i / 5); g.tube([-0.42, roofTop(z) + 0.08, z], [0.42, roofTop(z) + 0.08, z], 0.01, 0.01, 5, false); } }
   if (hi && v.roof === 3) { paint('#ffffff', 0.4, 'black'); for (let i = -3; i <= 3; i++) g.box(i * 0.125, roofTop(sh.roofR) + 0.025, sh.roofR + 0.05, 0.012, 0.055, 0.09, 0.6); }
@@ -175,8 +189,8 @@ export function buildBody(b: VehicleBuild, lod: 0 | 1 | 2) {
   const deck = topY(zr + 0.2, 0), dz = zr + 0.17, wingW = Math.min(1.62, w * 1.78);
   const blade = (y: number, z: number, wd: number, ch: number, s: keyof typeof SWATCH, end: number) => { paint('#ffffff', 1, s); g.grid(6, 1, (i, j) => [((i / 6) * 2 - 1) * wd / 2, y + (j ? 0.045 : 0) + 0.012, z + (j ? -ch / 2 : ch / 2)], false); g.grid(6, 1, (i, j) => [((i / 6) * 2 - 1) * wd / 2, y + (j ? 0.028 : -0.006), z + (j ? -ch / 2 : ch / 2)], true); g.quad([-wd / 2, y + 0.028, z - ch / 2], [-wd / 2, y + 0.057, z - ch / 2], [wd / 2, y + 0.057, z - ch / 2], [wd / 2, y + 0.028, z - ch / 2]); g.quad([wd / 2, y - 0.006, z + ch / 2], [wd / 2, y + 0.012, z + ch / 2], [-wd / 2, y + 0.012, z + ch / 2], [-wd / 2, y - 0.006, z + ch / 2]); if (end) for (const s2 of [1, -1]) g.box(s2 * wd / 2, y + 0.02, z - 0.01, 0.012, end, ch * 1.2); };
   const post = (x: number, y0: number, y1: number, z: number, s: keyof typeof SWATCH = 'black') => { paint('#ffffff', 0.5, s); g.box(x, (y0 + y1) / 2, z, 0.022, y1 - y0, 0.1); };
-  const hatch = b.car === 'suzume', sy = hatch ? roofTop(sh.roofR) + 0.015 : deck, sz = hatch ? sh.roofR - 0.06 : dz;
-  if (v.spoiler === 1) { paint(); g.grid(8, 2, (i, j) => { const a = i / 4 - 1, z0 = hatch ? sh.roofR + 0.05 : zr + 0.3, z1 = hatch ? sh.roofR - 0.22 : zr + 0.0, x = a * (hatch ? wr : halfW(zr) * 0.93), q = j / 2; return [x, (hatch ? roofTop(sh.roofR) - 0.045 * a * a : topY(zr + 0.2, Math.abs(a))) + 0.004 + q * q * 0.075, lerp(z0, z1, q) + (hatch ? 0 : sh.roundR * Math.abs(a) ** 3.2 * q)]; }, false); }
+  const hatch = sh.hatch === true, sy = hatch ? roofTop(sh.roofR) + 0.015 : deck, sz = hatch ? sh.roofR - 0.06 : dz;
+  if (v.spoiler === 1) { paint(); g.grid(8, 2, (i, j) => { const a = i / 4 - 1, z0 = hatch ? sh.roofR + 0.05 : zr + 0.3, z1 = hatch ? sh.roofR - 0.17 : zr + 0.0, x = a * (hatch ? wr * 0.9 : halfW(zr) * 0.93), q = j / 2; return [x, (hatch ? roofTop(sh.roofR) - 0.045 * a * a : topY(zr + 0.2, Math.abs(a))) + 0.004 + q * q * (hatch ? 0.012 : 0.075), lerp(z0, z1, q) + (hatch ? 0 : sh.roundR * Math.abs(a) ** 3.2 * q)]; }, false); }
   if (v.spoiler === 2) { const y = sy + (hatch ? 0.07 : 0.15); for (const x of [-0.5, 0.5]) post(x, sy - 0.03, y + 0.01, sz, 'paint'); blade(y, sz, hatch ? 1.12 : wingW * 0.92, 0.17, 'paint', 0.05); }
   if (v.spoiler === 3) { const y = sy + 0.27; for (const x of [-0.44, 0.44]) post(x, sy - 0.03, y, sz + 0.02); blade(y, sz - 0.04, wingW, 0.27, 'carbon', 0.17); }
   if (v.spoiler === 4) { for (const x of [-0.5, 0.5]) post(x, sy - 0.03, sy + 0.32, sz, 'paint'); blade(sy + 0.12, sz, wingW * 0.88, 0.17, 'paint', 0); blade(sy + 0.31, sz - 0.03, wingW * 0.95, 0.2, 'paint', 0.1); }
@@ -196,7 +210,7 @@ export function buildBody(b: VehicleBuild, lod: 0 | 1 | 2) {
   if (lod === 0) {
     const I = (h: string, gl = 0.15) => inn.color(h, gl), z1 = sh.cowlZ + 0.02, z0 = sh.deckZ, wi = beltX(0) - 0.05, y0 = 0.32;
     I('#2a2a33'); inn.box(0, y0, (z0 + z1) / 2, wi * 2, 0.04, z1 - z0); for (const s of [1, -1]) inn.box(s * (wi - 0.01), 0.62, (z0 + z1) / 2, 0.05, 0.56, z1 - z0);
-    I('#3a3a46'); inn.box(0, sh.cowlY - 0.13, z1 - 0.2, wi * 1.96, 0.26, 0.42, 0.94); inn.box(0, 0.45, z1 - 0.65, 0.2, 0.2, 0.9); inn.box(0, sh.deckY - 0.1, z0 + 0.18, wi * 1.9, 0.12, 0.44);
+    I('#3a3a46'); inn.box(0, sh.cowlY - 0.13, z1 - 0.2, wi * 1.96, 0.26, 0.42, 0.94); inn.box(0, 0.45, z1 - 0.65, 0.2, 0.2, 0.9); inn.box(0, sh.deckY - 0.1, z0 + (sh.hatch ? 0.27 : 0.18), wi * (sh.hatch ? 1.8 : 1.9), 0.12, 0.44);
     I('#1a1a21'); inn.box(0.35, sh.cowlY - 0.02, z1 - 0.32, 0.38, 0.1, 0.16, 0.8);
     // Dash: lit dials, stereo, vents, gear lever and a gauge pod on the pillar.
     const zd = z1 - 0.415, dial = (x: number, y: number, z: number, q: number, h: string) => { I('#c9ccd4', 0.8); inn.tube([x, y, z], [x, y, z - 0.006], q * 1.12, q * 1.12, 14); I(h, 0.1); inn.tube([x, y, z - 0.006], [x, y, z - 0.009], q, q, 14); I('#ff5a2a', 0.1); inn.box(x + q * 0.3, y + q * 0.2, z - 0.011, q * 0.9, q * 0.12, 0.002); };

@@ -4,10 +4,11 @@ As of 2026-12-28.
 
 ## Implemented
 
-- **Driving**: six cars (RWD, FWD, AWD), handbrake, countersteer, weight transfer, gearbox, turbo, nitro, purge, launch control, drift scoring with combos.
+- **Driving**: nine cars (RWD, FWD, AWD), a van, a twelve-metre bus and an electric scooter, handbrake, countersteer, weight transfer, gearbox, turbo, nitro, purge, launch control, drift scoring with combos.
 - **World**: Kossuth tér, stadium loop, Nagyerdő, industrial park, two-level underground garage, flyover, all joined by road. Wet reflections, neon, fog, baked lighting.
 - **Multiplayer**: 16 per street, server-authoritative, prediction and interpolation, street picker, player list, join and leave notes, emotes, reconnection.
-- **Cars**: six original early-2000s designs with recessed grilles, domed lamps, pressed creases, window trim, calipers and a dashboard. No real car models or badges are used.
+- **Vehicles**: twelve, modelled in code after real ones, with real names, badges and liveries (unlicensed, see the README). They are recognisable low-poly likenesses, not measured copies. The post van, bus and scooter only offer the parts that fit them.
+- **Scooter rider**: kick-off, cruising, tucking at speed, leaning into turns, braking, hopping, foot down at rest, looking round, stepping on and off. The scooter has a bell and an electric motor sound, and is limited to 45 km/h.
 - **Crash cinematics**: big hits cut to a low, letterboxed camera with flying glass and sparks. Slow motion works in single-player only: online, the server cannot slow time for one player, so the shot plays in real time. Cars do not deform. Can be skipped with the camera key or turned off in Settings.
 - **Garage cameras**: 13 angles including wheels, interior, top and a turntable; Auto follows the part being edited.
 - **Audio**: per-cylinder synthesis for each car, turbo, blow-off, pops with flames, tyres, crashes, city ambience, garage reverb, four original songs.
@@ -35,7 +36,7 @@ As of 2026-12-28.
 
 ## Tested
 
-- `npm test`: 52 tests over physics, build validation, audio levels and differences between cars, API, sync, reconnection, input flooding, origins and performance budgets.
+- `npm test`: 88 tests over physics, build validation, audio levels and differences between cars, API, sync, reconnection, input flooding, origins and performance budgets.
 - `npm run test:browser`, in real Chrome windows on the production build: every screen, four players seeing each other move, smoke, honk, repaint and reconnect (stopped cars agree within 2 cm), sound starting only after a click, saving across reloads, rebinding, accounts, photo mode, the tuning shop, offline driving, every garage camera, and crash cinematics offline and online.
 - `npm run perf`: 16 players in one street, 15 of them bots.
 

@@ -30,6 +30,8 @@ export class Store {
       CREATE TABLE IF NOT EXISTS saved (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, build TEXT NOT NULL, updated INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS saved_user ON saved(user_id);`);
     this.db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now());
+    // Vehicles added in an update appear in every existing garage.
+    const add = this.db.prepare('INSERT OR IGNORE INTO garage (user_id, car, build) SELECT id, ?, ? FROM users'); for (const c of CAR_IDS) add.run(c, JSON.stringify(showBuild(c)));
   }
   close() { this.db.close(); }
 

@@ -106,3 +106,16 @@ The previous version and the one with detailed cars, crash cinematics and garage
 | 16 players, CPU 4x slower, frames per second | 69 | 65 |
 
 The frame times match within noise. The slowed-CPU run is slightly worse; one run each cannot say whether that is real. All budgets still pass.
+
+## Twelve vehicles: before and after
+
+"Before" is the row above, measured earlier on the same machine, so small differences are not meaningful. The 16-player street now mixes all twelve vehicles.
+
+| | six cars | twelve vehicles |
+| --- | --- | --- |
+| Four fixed views, high quality, ms | 3.1 / 2.9 / 3.0 / 2.9 | 3.2 / 3.0 / 2.9 / 2.9 |
+| 16 players, synced frame, ms | 5.4 | 5.8 |
+| 16 players, server tick, ms | not recorded here | 1.46 |
+| 16 players, CPU 4x slower, frames per second | 65 | 65 |
+
+Close-up triangles: hatchbacks about 14,000, post van 12,000, bus 18,000, scooter 5,000. All budgets still pass.

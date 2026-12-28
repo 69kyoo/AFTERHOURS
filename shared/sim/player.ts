@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Tuning } from '../build.ts';
+import { doorOf, type CarSpec } from '../cars.ts';
 import { lerp, wrapAngle } from '../math.ts';
 import { zoneAt } from '../world/layout.ts';
 import { nearestRoad } from '../world/roads.ts';
@@ -12,6 +13,12 @@ export const P = { MODE: 0, X: 1, Y: 2, Z: 3, VY: 4, YAW: 5, PREV: 6, SPEED: 7, 
 export const STATE_FLOATS = 13 + S.COUNT + P.COUNT;
 const HALF = 0.55, RAD = 0.3, FEET = HALF + RAD;
 export const ENTER_RANGE = 3.6;
+
+/** World position of the driver's door, and of the point you have to stand near to get back in. */
+export function doorAt(s: CarSpec, t: { x: number; y: number; z: number }, q: { x: number; y: number; z: number; w: number }) {
+  const lx = 1 - 2 * (q.y * q.y + q.z * q.z), lz = 2 * (q.x * q.z - q.w * q.y), fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.x * q.x + q.y * q.y), d = doorOf(s), x = t.x + lx * d.x + fx * d.z, z = t.z + lz * d.x + fz * d.z;
+  return { x, z, ax: s.kind === 'bus' ? x : t.x, az: s.kind === 'bus' ? z : t.z };
+}
 
 /** One player: their car plus, when they step out, their character. Runs identically on both ends. */
 export class PlayerSim {
@@ -45,13 +52,12 @@ export class PlayerSim {
   }
 
   private toggle() {
-    const p = this.p, car = this.car, t = car.body.translation(), q = car.body.rotation();
+    const p = this.p, car = this.car, t = car.body.translation(), q = car.body.rotation(), d = doorAt(car.t.spec, t, q);
     if (!this.onFoot) {
       if (car.speed > 2.5) return;
-      const lx = 1 - 2 * (q.y * q.y + q.z * q.z), lz = 2 * (q.x * q.z - q.w * q.y), off = car.t.spec.width / 2 + 0.65;
-      p[P.MODE] = 1; p[P.X] = t.x + lx * off; p[P.Z] = t.z + lz * off; p[P.Y] = t.y + 0.1; p[P.VY] = 0;
+      p[P.MODE] = 1; p[P.X] = d.x; p[P.Z] = d.z; p[P.Y] = t.y + 0.1; p[P.VY] = 0;
       p[P.YAW] = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y));
-    } else if (Math.hypot(p[P.X] - t.x, p[P.Z] - t.z) < ENTER_RANGE && Math.abs(p[P.Y] - t.y) < 2.5) p[P.MODE] = 0;
+    } else if (Math.hypot(p[P.X] - d.ax, p[P.Z] - d.az) < ENTER_RANGE && Math.abs(p[P.Y] - t.y) < 2.5) p[P.MODE] = 0;
     this.syncPed();
   }
 

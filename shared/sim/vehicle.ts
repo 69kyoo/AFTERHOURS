@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Tuning } from '../build.ts';
 import { approach, clamp, lerp, smoothstep } from '../math.ts';
+import { hulls } from './hull.ts';
 import { BTN, type Input } from './input.ts';
 
 /**
@@ -42,9 +43,7 @@ export class VehicleSim {
     this.t = t;
     const c = t.spec, b = this.body;
     while (b.numColliders()) this.world.removeCollider(b.collider(0), false);
-    const hy = 0.36, r = 0.12;
-    this.world.createCollider(RAPIER.ColliderDesc.roundCuboid(c.width / 2 - r, hy - r, c.length / 2 - r, r).setTranslation(0, 0.62, 0).setDensity(0).setFriction(0.08).setRestitution(0.15), b);
-    this.world.createCollider(RAPIER.ColliderDesc.cuboid(c.width * 0.36, 0.2, c.length * 0.2).setTranslation(0, 1.1, -0.2).setDensity(0).setFriction(0.3), b);
+    for (const h of hulls(c)) this.world.createCollider(h.setDensity(0), b);
     const m = c.mass, l = c.length, w = c.width;
     b.setAdditionalMassProperties(m, { x: 0, y: 0.42, z: (c.frontBias - 0.5) * c.wheelbase * 0.6 }, { x: (m * (l * l + 1)) / 13, y: (m * (l * l + w * w)) / 13, z: (m * (w * w + 1)) / 9 }, { x: 0, y: 0, z: 0, w: 1 }, true);
   }
@@ -73,7 +72,13 @@ export class VehicleSim {
     const vf = v.x * fx + v.y * fy + v.z * fz, vl = v.x * lx + v.y * ly + v.z * lz, speed = Math.hypot(v.x, v.y, v.z);
     const beta = speed > 2 ? Math.atan2(vl, Math.abs(vf) + 0.01) : 0; // positive: sliding towards the left
     this.speed = speed; this.forwardSpeed = vf; this.driftAngle = beta;
-    const btn = inp.buttons, hand = (btn & BTN.HANDBRAKE) !== 0, still = speed < 1.2;
+    const el = c.voice.electric === true, btn = el ? inp.buttons & ~(BTN.LAUNCH | BTN.PURGE | BTN.REV) : inp.buttons, hand = (btn & BTN.HANDBRAKE) !== 0, still = speed < 1.2;
+
+    // --- Scooters hop. The kick timer doubles as the cooldown ---------------------------------------------------
+    if (el) {
+      s[S.KICK_ARM] = Math.max(0, s[S.KICK_ARM] - dt);
+      if (inp.buttons & BTN.REV && s[S.KICK_ARM] <= 0 && this.grounded >= 3) { s[S.KICK_ARM] = 0.7; body.applyImpulse({ x: 0, y: m * 3.1, z: 0 }, true); }
+    }
 
     // --- Driver intent: brake doubles as reverse once stopped --------------------------------------
     let throttle = inp.throttle, brake = inp.brake, gear = s[S.GEAR];
@@ -88,7 +93,7 @@ export class VehicleSim {
     s[S.LAUNCH_T] = Math.max(0, s[S.LAUNCH_T] - dt);
     if (s[S.LAUNCH_T] > 0) { throttle = 1; brake = 0; gear = Math.max(1, gear); }
     const rev = (btn & BTN.REV) !== 0;
-    if (rev && !still) s[S.KICK_ARM] = 1; else if (s[S.KICK_ARM] > 0) { s[S.KICK_ARM] = 0; if (!still) s[S.KICK] = 0.45; }
+    if (rev && !still) s[S.KICK_ARM] = 1; else if (!el && s[S.KICK_ARM] > 0) { s[S.KICK_ARM] = 0; if (!still) s[S.KICK] = 0.45; }
     s[S.KICK] = Math.max(0, s[S.KICK] - dt);
     const holdBrake = arming || (still && hand) ? 1 : 0;
 
@@ -106,6 +111,7 @@ export class VehicleSim {
     const wDrive = c.drive === 'RWD' ? wR : c.drive === 'FWD' ? wF : wF * c.frontSplit + wR * (1 - c.frontSplit);
     const ratio = (gear < 0 ? -c.gears[0] : c.gears[gear - 1]) * t.final;
     const rpmWheel = Math.abs(wDrive * ratio) * 9.5493;
+    const lazy = Math.min(1, t.redline / 6000); // big diesels gain and lose revs slowly
     const neutral = holdBrake === 1 || (rev && s[S.KICK_ARM] > 0) || (still && rev) || (still && throttle < 0.05);
     const gas = rev || arming ? 1 : throttle;
     s[S.THROTTLE] = approach(s[S.THROTTLE], gas, dt * 14);
@@ -115,10 +121,10 @@ export class VehicleSim {
       const cap = arming ? t.launchRpm : t.redline;
       if (s[S.RPM] > cap) s[S.LIMIT] = arming ? 0.045 : 0.07;
       const up = s[S.LIMIT] > 0 ? -9000 : s[S.THROTTLE] * 15500 - 5200 * (1 - s[S.THROTTLE]) * (s[S.RPM] / t.redline + 0.25);
-      s[S.RPM] = clamp(s[S.RPM] + up * dt, c.idle, t.redline + 150);
+      s[S.RPM] = clamp(s[S.RPM] + up * lazy * dt, c.idle, t.redline + 150);
     } else {
-      const slipRpm = c.idle + throttle * (s[S.LAUNCH_T] > 0 ? t.launchRpm - c.idle : 2200) * (s[S.GEAR] === 1 || gear < 0 ? 1 : 0.2);
-      const want = shifting ? s[S.RPM] - 9000 * dt : Math.max(rpmWheel, slipRpm);
+      const slipRpm = el ? 0 : c.idle + throttle * (s[S.LAUNCH_T] > 0 ? t.launchRpm - c.idle : Math.min(2200, t.redline * 0.34)) * (s[S.GEAR] === 1 || gear < 0 ? 1 : 0.2);
+      const want = shifting ? s[S.RPM] - 9000 * lazy * dt : Math.max(rpmWheel, slipRpm);
       s[S.RPM] += (clamp(want, c.idle, t.redline + 200) - s[S.RPM]) * Math.min(1, dt * 24);
       if (s[S.RPM] > t.redline) s[S.LIMIT] = 0.06;
     }
@@ -145,7 +151,7 @@ export class VehicleSim {
     let drive = 0;
     if (!neutral && !shifting) {
       if (s[S.LIMIT] <= 0) drive = this.torqueAt(s[S.RPM]) * throttle * (1 + t.turboGain * s[S.BOOST]) * ratio * 0.9;
-      if (throttle < 0.05 && rpmWheel > c.idle) drive -= Math.sign(wDrive) * 34 * Math.abs(ratio) * (s[S.RPM] / t.redline);
+      if (throttle < 0.05 && rpmWheel > c.idle) drive -= Math.sign(wDrive) * (c.coast ?? 34) * Math.abs(ratio) * (s[S.RPM] / t.redline);
     }
     if (this.nitroOn) drive *= 1.45;
     if (s[S.LAUNCH_T] > 0) drive *= 1.25;
@@ -153,7 +159,7 @@ export class VehicleSim {
 
     // --- Suspension and tyres -----------------------------------------------------------------------------------
     this.braking = brake > 0.05;
-    const g = 12.5, r = c.wheelRadius, k = (2 * Math.PI * t.springHz) ** 2 * (m / 4), damp = 2 * t.damping * Math.sqrt(k * (m / 4)), I = 1.5;
+    const g = 12.5, r = c.wheelRadius, k = (2 * Math.PI * t.springHz) ** 2 * (m / 4), damp = 2 * t.damping * Math.sqrt(k * (m / 4)), I = c.wheelI ?? 1.5;
     const surface = 0.93; // damp asphalt
     this.grounded = 0;
     for (let i = 0; i < 4; i++) {
@@ -226,8 +232,8 @@ export class VehicleSim {
     // --- Body forces and drift assists ------------------------------------------------------------------------
     const air = -c.drag * 1.25 * speed, roll = this.grounded ? -m * 0.12 : 0, inv = speed > 0.1 ? 1 / speed : 0, im = this.im;
     let push = 0;
-    if (this.nitroOn && this.grounded >= 2) push += m * 4.2;
-    im.x = (v.x * (air + roll * inv) + fx * push) * dt; im.y = -(speed * speed * 0.55) * dt; im.z = (v.z * (air + roll * inv) + fz * push) * dt;
+    if (this.nitroOn && this.grounded >= 2) push += el ? m * 1.7 * (1 - smoothstep(14, 19.5, speed)) : m * 4.2;
+    im.x = (v.x * (air + roll * inv) + fx * push) * dt; im.y = -(speed * speed * (el ? 0 : 0.55)) * dt; im.z = (v.z * (air + roll * inv) + fz * push) * dt;
     if (slide > 0 && this.grounded >= 2 && throttle > 0.2) {
       // Hold momentum through the slide: the single most important arcade cheat. Fades out at speed.
       const keep = m * 3.2 * slide * throttle * (1 - smoothstep(16, 34, speed)) * inv;
@@ -243,6 +249,9 @@ export class VehicleSim {
       if (vf > 0 && !hand) T += beta * Iy * (1 - Math.abs(inp.steer)) * lerp(1.2 + speed * 0.05, 3.4 - 1.6 * throttle, slide);
       T += -inp.steer * Iy * slide * 1.5; // steering still rotates the car mid-slide
       const e = this.im; e.x = ux * T * dt; e.y = uy * T * dt; e.z = uz * T * dt; body.applyTorqueImpulse(e, true);
+    }
+    if (el) { // the rider balances: lean back upright, whatever the wheels are doing
+      const roll = -uz * fx + ux * fz, rr = w.x * fx + w.y * fy + w.z * fz, T = (roll * 160 - rr * 26) * (m / 105) * dt, e = this.im; e.x = fx * T; e.y = fy * T; e.z = fz * T; body.applyTorqueImpulse(e, true);
     }
     s[S.FLIP] = uy < 0.35 && speed < 3 ? s[S.FLIP] + dt : 0;
   }

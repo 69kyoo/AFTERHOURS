@@ -1,4 +1,4 @@
-import { CAR_IDS, CARS, type CarId, type CarSpec } from './cars.ts';
+import { CAR_IDS, CARS, type CarId, type CarSpec, type Kind } from './cars.ts';
 import { clamp, rng } from './math.ts';
 
 /**
@@ -43,6 +43,7 @@ export const FIELDS = {
   finish: opt('PAINT', 'Finish', ['Gloss', 'Metallic', 'Matte', 'Pearlescent'], 1),
   pearl: col('PAINT', 'Pearl flip', '#6a3cff'),
   twoTone: opt('PAINT', 'Two-tone', ['Off', 'Lower half', 'Black roof', 'Fade back'], 0),
+  livery: opt('PAINT', 'Livery', ['Service', 'Plain'], 0),
 
   heightF: num('STANCE', 'Front ride height', -0.09, 0.04, -0.045, 0.005), heightR: num('STANCE', 'Rear ride height', -0.09, 0.04, -0.04, 0.005),
   camberF: num('STANCE', 'Front camber', -14, 0, -5, 0.5), camberR: num('STANCE', 'Rear camber', -14, 0, -4, 0.5),
@@ -64,6 +65,13 @@ export const FIELDS = {
 } as const satisfies Record<string, Field>;
 
 export type FieldKey = keyof typeof FIELDS;
+
+const BOXY: FieldKey[] = ['frontBumper', 'rearBumper', 'skirts', 'widebody', 'spoiler', 'hood', 'roof', 'mirrors', 'exhaust', 'headlights', 'taillights', 'twoTone', 'neon', 'neonColor'];
+const RIDER: FieldKey[] = ['rimColor', 'paint', 'paint2', 'finish', 'pearl', 'livery', 'stiffness', 'headColor', 'underglow', 'glowColor', 'engine', 'susp', 'tires', 'brakes', 'ecu'];
+/** Whether an option does anything on this sort of vehicle. The garage only shows the ones that do. */
+export const fits = (kind: Kind, k: FieldKey) => (kind === 'car' ? k !== 'livery' : kind === 'scooter' ? RIDER.includes(k) : !BOXY.includes(k));
+/** Scooters have nowhere to put a vinyl, and nobody reads the roof of a bus. */
+export const takesVinyls = (kind: Kind) => kind !== 'scooter';
 type FieldValue<F> = F extends { kind: 'color' } ? string : F extends { kind: 'bool' } ? boolean : number;
 export type BuildValues = { -readonly [K in FieldKey]: FieldValue<(typeof FIELDS)[K]> };
 
@@ -73,7 +81,7 @@ export interface Vinyl { id: number; x: number; y: number; scale: number; rot: n
 export interface VehicleBuild { car: CarId; name: string; v: BuildValues; vinyls: Vinyl[] }
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const cleanText = (s: unknown, max: number) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!#]/gu, '').slice(0, max) : '');
+const cleanText = (s: unknown, max: number) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!#+]/gu, '').slice(0, max) : '');
 export { cleanText };
 
 export function defaultValues(): BuildValues {
@@ -85,6 +93,8 @@ export function defaultValues(): BuildValues {
 const n = (v: unknown, a: number, b: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, a, b) : d);
 
 /** Coerces anything into a legal build. The server runs this on every build a client submits. */
+/** Builds saved before the cars got their real names fall back to the current default name. */
+const OLD_NAMES = ['RAIJIN GT-X', 'FALKE 328S', 'SUZUME TYPE-S', 'KITSUNE 200K', 'BOREAL S-RALLY', 'STERN 500 COUPE'], rename = (s: string) => (OLD_NAMES.includes(s) ? '' : s);
 export function sanitizeBuild(raw: unknown, fallbackCar: CarId = 'kitsune'): VehicleBuild {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
   const car: CarId = CAR_IDS.includes(r.car) ? r.car : fallbackCar;
@@ -103,7 +113,7 @@ export function sanitizeBuild(raw: unknown, fallbackCar: CarId = 'kitsune'): Veh
     color: typeof d?.color === 'string' && HEX.test(d.color) ? d.color.toLowerCase() : '#ffffff',
     face: Math.round(n(d?.face, 0, 1, 0)), text: cleanText(d?.text, 3),
   }));
-  return { car, name: cleanText(r.name, 20) || CARS[car].name, v: v as BuildValues, vinyls };
+  return { car, name: rename(cleanText(r.name, 20)) || CARS[car].name, v: v as BuildValues, vinyls };
 }
 
 const vin = (id: number, x: number, y: number, scale: number, color: string, extra: Partial<Vinyl> = {}): Vinyl => ({ id, x, y, scale, rot: 0, color, face: 0, text: '', ...extra });
@@ -117,6 +127,12 @@ export function showBuild(car: CarId): VehicleBuild {
     kitsune: { v: { paint: '#d11f2c', frontBumper: 3, rearBumper: 3, skirts: 3, widebody: 2, spoiler: 3, hood: 2, exhaust: 4, rimF: 1, rimR: 1, rimColor: '#e8b53a', camberF: -8, dishR: 1, headlights: 3, underglow: true, glowColor: '#ff3a1e', turbo: 1 }, vinyls: [vin(4, 0.45, 0.45, 1.2, '#f4f0e6'), vin(12, 0.6, 0.5, 0.7, '#f4f0e6', { text: '86' })] },
     boreal: { v: { paint: '#1b3fa8', frontBumper: 1, rearBumper: 1, skirts: 1, widebody: 1, spoiler: 3, hood: 2, roof: 3, rimF: 4, rimR: 4, rimColor: '#d6a531', lipColor: '#d6a531', heightF: -0.01, heightR: -0.01, camberF: -2, camberR: -2, antilag: true }, vinyls: [vin(5, 0.35, 0.45, 1.1, '#ffd23a'), vin(11, 0.55, 0.72, 0.5, '#ffffff')] },
     stern: { v: { paint: '#101014', frontBumper: 1, rearBumper: 2, skirts: 1, spoiler: 1, exhaust: 3, rimF: 2, rimR: 2, sizeF: 19, sizeR: 19, finish: 0, headColor: '#fff0cf', underglow: true, glowColor: '#7a2cff', taillights: 2 }, vinyls: [vin(0, 0.5, 0.5, 1, '#8c1226', { face: 1 })] },
+    tofu: { v: { paint: '#8f959f', frontBumper: 0, rearBumper: 0, skirts: 0, spoiler: 0, exhaust: 0, roof: 0, rimF: 7, rimR: 7, rimColor: '#b4b8c0', lipColor: '#c0c4cc', sizeF: 15, sizeR: 15, dishF: 0.1, dishR: 0.1, tyreWF: 195, tyreWR: 195, profile: 0.05, heightF: 0, heightR: 0, camberF: 0, camberR: 0, offsetF: 0, offsetR: 0, finish: 0, headColor: '#ffedc9' }, vinyls: [] },
+    tsubame: { v: { paint: '#c3141f', frontBumper: 0, rearBumper: 0, skirts: 0, spoiler: 0, exhaust: 0, rimF: 6, rimR: 6, sizeF: 16, sizeR: 16, dishF: 0.15, dishR: 0.2, tyreWF: 205, tyreWR: 205, profile: 0.15, heightF: -0.025, heightR: -0.025, camberF: -1.5, camberR: -1.5, offsetF: 0.01, offsetR: 0.01, finish: 0 }, vinyls: [] },
+    virgola: { v: { paint: '#e2b713', frontBumper: 1, rearBumper: 0, skirts: 1, spoiler: 1, exhaust: 1, rimF: 0, rimR: 0, sizeF: 16, sizeR: 16, dishF: 0.15, dishR: 0.2, tyreWF: 195, tyreWR: 195, profile: 0.15, heightF: -0.03, heightR: -0.03, camberF: -1.5, camberR: -1.5, offsetF: 0.01, offsetR: 0.01, finish: 0, headColor: '#ffedc9' }, vinyls: [] },
+    kurier: { v: { paint: '#0a6b3c', paint2: '#f2c200', rimF: 7, rimR: 7, sizeF: 16, sizeR: 16, dishF: 0.1, dishR: 0.1, tyreWF: 215, tyreWR: 215, profile: 0.05, heightF: 0, heightR: 0, camberF: 0, camberR: 0, offsetF: 0, offsetR: 0, finish: 0, headColor: '#fff0cf', rimColor: '#a4a8b0', lipColor: '#b4b8c0' }, vinyls: [] },
+    hajdu: { v: { paint: '#f1f3f4', paint2: '#1f7fd0', rimF: 7, rimR: 7, rimColor: '#aeb2ba', sizeF: 20, sizeR: 20, dishF: 0, dishR: 1, tyreWF: 275, tyreWR: 325, profile: 0.05, heightF: 0, heightR: 0, camberF: 0, camberR: 0, offsetF: 0, offsetR: 0, finish: 0, headColor: '#fff0cf', lipColor: '#9a9ea8', interior: true, interiorColor: '#aebfd8' }, vinyls: [] },
+    villam: { v: { paint: '#63666d', paint2: '#ff6a13', rimColor: '#23252b', offsetF: 0, offsetR: 0, heightF: 0, heightR: 0, finish: 2, glowColor: '#ff6a13' }, vinyls: [] },
   };
   return sanitizeBuild({ car, name: CARS[car].name, v: { ...defaultValues(), ...preset[car].v }, vinyls: preset[car].vinyls });
 }
@@ -137,9 +153,9 @@ export interface Tuning {
   gripF: number; gripR: number; springHz: number; damping: number; brake: number; launchRpm: number; trackF: number; trackR: number; steerMax: number;
 }
 export function tune(b: VehicleBuild): Tuning {
-  const s = CARS[b.car], v = b.v;
+  const s = CARS[b.car], v = s.voice.electric ? { ...b.v, turbo: 0, exhaustP: 0, trans: 0, antilag: false, finalDrive: 0, tyreWF: 225, tyreWR: 255 } : b.v;
   const tyre = 1 + v.tires * 0.045;
-  const redline = s.redline + v.ecu * 150;
+  const redline = s.redline + v.ecu * (s.voice.electric ? 480 : 150); // a scooter's controller is what limits its speed
   return {
     spec: s, redline,
     torque: s.torque * (1 + v.engine * 0.08 + v.exhaustP * 0.03 + v.ecu * 0.03),

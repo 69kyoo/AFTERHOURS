@@ -1,5 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Tuning } from '@shared/build.ts';
+import type { CarSpec } from '@shared/cars.ts';
+import { hulls } from '@shared/sim/hull.ts';
 import { clamp, lerp } from '@shared/math.ts';
 import { FLAG, HEADER, OWN_BYTES, readRemote, TARGET_QUEUE, blankRemote, type RemoteState } from '@shared/protocol.ts';
 import { DT, NO_INPUT, quantize, TICK, type Input } from '@shared/sim/input.ts';
@@ -59,7 +61,7 @@ export class Predictor {
   remotes = new Map<number, RemoteTrack>();
   clock = { offset: NaN };
   private hist: { seq: number; input: Input; state: Float32Array }[] = [];
-  private ghosts = new Map<number, RAPIER.RigidBody>();
+  private ghosts = new Map<number, RAPIER.RigidBody>(); private ghostOf = new Map<number, string>();
   private tmp = new Float32Array(STATE_FLOATS); private qAvg = TARGET_QUEUE;
   connected = false;
 
@@ -121,12 +123,12 @@ export class Predictor {
   serverTime(now: number) { return now - this.clock.offset; }
 
   /** Moves the solid stand-ins for remote cars so you can lean on other players without waiting for the server. */
-  ghost(id: number, r: RemoteState, w: number, l: number) {
-    let b = this.ghosts.get(id);
+  ghost(id: number, r: RemoteState, spec: CarSpec) {
+    let b = this.ghosts.get(id); if (b && this.ghostOf.get(id) !== spec.id) { this.world.removeRigidBody(b); this.ghosts.delete(id); b = undefined; }
     if (!b) {
       b = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(r.x, r.y, r.z));
-      this.world.createCollider(RAPIER.ColliderDesc.roundCuboid(w / 2 - 0.12, 0.24, l / 2 - 0.12, 0.12).setTranslation(0, 0.62, 0).setFriction(0.08), b);
-      this.ghosts.set(id, b);
+      for (const h of hulls(spec)) this.world.createCollider(h, b);
+      this.ghosts.set(id, b); this.ghostOf.set(id, spec.id);
     }
     const p = b.translation(), q = { x: r.qx, y: r.qy, z: r.qz, w: r.qw };
     if (Math.hypot(p.x - r.x, p.z - r.z) > 6 || r.flags & FLAG.AWAY) { b.setTranslation(r, true); b.setRotation(q, true); } else { b.setNextKinematicTranslation(r); b.setNextKinematicRotation(q); }

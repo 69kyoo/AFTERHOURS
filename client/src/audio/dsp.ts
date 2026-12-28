@@ -29,6 +29,7 @@ export class CarVoice {
   private seed: number; private dc = 0; private dcx = 0; private lp1 = 0; private lp2 = 0; private intake = new Svf(); private popEnv = 0; private popLp = 0; private popTone = 0; private hunt = 0; private huntT = 0;
   private wPh = 0; private wPh2 = 0; private wNoise = new Svf(); private flutT = -1; private flutAmp = 0; private flutPh = 0; private bovSvf = new Svf(); private lastThr = 0; private thud = 0; private thudPh = 0; private gearWhine = 0; private wasShift = 0;
   private sq = [new Svf(), new Svf()]; private sqPh = [0, 0]; private sqF = 0; private roll = 0; private purgeE = 0; private hiss = 0; private nEnv = 0; private nLp = 0; private hornPh = [0, 0]; private tick = 0; private cool = 0;
+  private motPh = 0; private motPh2 = 0; private torque = 0; private knock = 0; private knSvf = new Svf(); private airE = 0; private airLp = 0; private moving = false; private bell = 0; private bellT = 0; private bellPh = [0, 0, 0];
   constructor(readonly sr: number, readonly v: EngineVoice, seed = 1) {
     this.seed = (seed * 48271) >>> 0 || 1; this.fire = v.firing.map(([deg, bank]) => ({ at: deg / 720, bank, amp: 1 + (this.rand() - 0.5) * 2 * v.uneven })).sort((a, b) => a.at - b.at);
   }
@@ -42,17 +43,22 @@ export class CarVoice {
     if (v.turbo > 0 && this.lastThr > 0.45 && p.throttle < 0.25 && s.boost > 0.28 && this.cool <= 0) { this.flutT = 0; this.flutAmp = s.boost * v.turbo; this.flutPh = 0; this.cool = 0.35; }
     this.cool -= n * inv; this.lastThr = p.throttle;
     if (p.shift > 0 && this.wasShift <= 0) { this.thud = 1; this.thudPh = 0; } this.wasShift = p.shift;
-    const redish = 7500;
+    // Air brakes let go with a sneeze when a bus comes to rest.
+    if (v.air) { if (p.speed > 2.5) this.moving = true; else if (p.speed < 0.35 && this.moving) { this.moving = false; this.airE = 1; } }
+    const redish = v.diesel ? 4300 : 7500, notes = v.horn ?? [392, 494];
     for (let i = 0; i < n; i++) {
       s.rpm += (p.rpm - s.rpm) * k1; s.throttle += (p.throttle - s.throttle) * k1; s.boost += (p.boost - s.boost) * k2; s.nitro += (p.nitro - s.nitro) * k2; s.purge += (p.purge - s.purge) * k1; s.skid += (p.skid - s.skid) * k2; s.speed += (p.speed - s.speed) * k2; s.horn += (p.horn - s.horn) * k1;
       const w = this.rand() * 2 - 1, load = p.shift > 0 ? 0.08 : s.throttle, rn = s.rpm / redish; let y = 0;
-      if (s.rpm > 60) {
+      if (v.electric) {
+        // Hub motor: the commutation tone climbs with road speed and only gets loud under torque, over a faint controller hum.
+        const f = (s.rpm / 60) * 11; this.torque += (load - this.torque) * k2; this.motPh = (this.motPh + f * inv) % 1; this.motPh2 = (this.motPh2 + (f * 6.02 + 40) * inv) % 1; const a = Math.min(1, s.rpm / 500) * (0.028 + 0.085 * this.torque + 0.05 * s.nitro); y += (Math.sin(this.motPh * TAU) + 0.55 * Math.sin(this.motPh * 2 * TAU + 0.6) + 0.3 * Math.sin(this.motPh * 3 * TAU) + 0.16 * Math.sin(this.motPh2 * TAU)) * a;
+      } else if (s.rpm > 60) {
         this.huntT -= inv; if (this.huntT < 0) { this.huntT = 0.08; this.hunt = (this.rand() - 0.5) * 0.03 * Math.max(0, 1.3 - rn * 4); }
         this.phase += (s.rpm / 120) * (1 + this.hunt) * inv;
         while (this.next < N ? this.phase >= F[this.next].at : false) { // a cylinder fires
           const f = F[this.next++], cut = p.limit > 0 && this.rand() < 0.82; let a = cut ? 0.05 : (0.42 + 0.58 * load) * f.amp * (0.93 + this.rand() * 0.14); if (!cut && load < 0.12 && rn > 0.3) a *= 0.55 + this.rand() * 0.9; // uneven overrun burble
-          this.e1[f.bank] += a; this.nz[f.bank] = Math.max(this.nz[f.bank], a); this.tick = 1;
-          if (load < 0.1 && rn > 0.42 && this.rand() < 0.012 + p.exhaust * 0.02) this.pop(0.1 + this.rand() * 0.16 * (1 + p.exhaust * 0.5)); if (p.limit > 0 && this.rand() < 0.07) this.pop(0.2 + this.rand() * 0.25);
+          this.e1[f.bank] += a; this.nz[f.bank] = Math.max(this.nz[f.bank], a); this.tick = 1; if (v.diesel) this.knock = 0.6 + this.rand() * 0.4;
+          if (!v.diesel && load < 0.1 && rn > 0.42 && this.rand() < 0.012 + p.exhaust * 0.02) this.pop(0.1 + this.rand() * 0.16 * (1 + p.exhaust * 0.5)); if (!v.diesel && p.limit > 0 && this.rand() < 0.07) this.pop(0.2 + this.rand() * 0.25);
         }
         if (this.phase >= 1) { this.phase -= 1; this.next = 0; }
         // Pulse shape: critically damped pair, narrower with revs and with the car's bite.
@@ -65,6 +71,8 @@ export class CarVoice {
         const drive = 1.5 + load * 0.5 + rn * 0.2; y = Math.tanh(this.lp2 * drive) * (0.42 + 0.26 * load + 0.2 * rn) * (1 + p.exhaust * 0.08);
         // Intake: throttle opens a resonant airbox excited by the same events.
         const inF = Math.min(0.9, (260 + s.rpm * 0.085) * TAU * inv), ex = (this.nz[0] + this.nz[1]) * (0.65 + w * 0.8); y += Math.tanh(this.intake.tick(ex, inF, 0.35) * 0.9) * v.intake * load * (0.1 + rn * 0.32);
+        // Diesel clatter: the charge lights all at once and rings the block, worst when cold and idling.
+        if (v.diesel) { this.knock *= Math.exp(-inv / 0.0016); y += this.knSvf.tick(this.knock * (0.5 + w * 0.5), Math.min(0.9, 1750 * TAU * inv), 0.28) * v.diesel * (0.34 - 0.16 * Math.min(1, rn)) * (0.75 + load * 0.4); }
         // Valvetrain and gearbox.
         this.tick *= 0.985; y += w * this.tick * this.tick * v.mech * 0.035 * (0.4 + rn); this.gearWhine = (this.gearWhine + s.speed * 21 * inv) % 1; y += Math.sin(this.gearWhine * TAU) * Math.min(1, s.speed / 30) * 0.006 * (0.4 + load);
       }
@@ -80,7 +88,10 @@ export class CarVoice {
       // Tyres: two stick-slip oscillators for squeal, broadband hiss for the wet road.
       const spd = Math.min(1, s.speed / 28); this.roll += (w - this.roll) * 0.16; y += this.roll * spd * 0.075;
       if (s.skid > 0.03) { const k = s.skid; this.sqF += (w - this.sqF) * 0.0009; for (let j = 0; j < 2; j++) { const f0 = (j ? 742 : 588) * (0.82 + spd * 0.32 + this.sqF * 5); this.sqPh[j] = (this.sqPh[j] + f0 * inv) % 1; const sw = this.sqPh[j] * 2 - 1; y += this.sq[j].tick(sw * 0.5 + w * 0.6, Math.min(0.9, f0 * 1.9 * TAU * inv), 0.22) * k * k * 0.052; } y += (w - this.roll) * k * 0.035 * (0.4 + spd); }
-      if (s.horn > 0.01) for (let j = 0; j < 2; j++) { this.hornPh[j] = (this.hornPh[j] + (j ? 494 : 392) * inv) % 1; y += (this.hornPh[j] < 0.4 ? 1 : -0.7) * 0.055 * s.horn; }
+      if (this.airE > 0.001) { this.airE *= Math.exp(-inv / 0.16); this.airLp += (w - this.airLp) * 0.55; y += this.airLp * Math.min(1, this.airE * 1.6) * 0.3; }
+      if (v.electric) { // a real bell: struck, not blown
+        this.bellT -= inv; if (s.horn > 0.4 && this.bellT <= 0) { this.bell = 1; this.bellT = 0.24; } if (this.bell > 0.001) { this.bell *= Math.exp(-inv / 0.3); const B = [1, 2.71, 5.15]; for (let j = 0; j < 3; j++) { this.bellPh[j] = (this.bellPh[j] + notes[0] * B[j] * inv) % 1; y += Math.sin(this.bellPh[j] * TAU) * this.bell ** (1 + j) * 0.085; } }
+      } else if (s.horn > 0.01) for (let j = 0; j < 2; j++) { this.hornPh[j] = (this.hornPh[j] + notes[j] * inv) % 1; y += (this.hornPh[j] < 0.4 ? 1 : -0.7) * 0.055 * s.horn; }
       y *= v.gain; out[i] = y > 1.2 || y < -1.2 ? Math.sign(y) : y - (y * y * y) * 0.12;
     }
     if (!Number.isFinite(out[n - 1])) { // never let a filter blow up the mix

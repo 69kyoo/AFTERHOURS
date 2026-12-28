@@ -8,17 +8,22 @@ const mag = (o: Float32Array, f: number) => { let a = 0, b = 0; for (let i = 0; 
 /** Log-spaced spectral fingerprint, level removed. */
 const print = (o: Float32Array) => { const m: number[] = []; for (let f = 40; f < 9000; f *= 1.09) { let e = 0; for (const k of [0.98, 1, 1.02]) e += mag(o, f * k); m.push(Math.log10(e + 1e-6)); } const a = m.reduce((s, x) => s + x, 0) / m.length; return m.map((x) => x - a); };
 
+const ENGINES = CAR_IDS.filter((c) => !CARS[c].voice.electric);
 describe('engine synthesis', () => {
-  it.each(CAR_IDS)('%s: sounds at idle, gets louder under load, never clips or blows up', (id) => {
+  it.each(ENGINES)('%s: sounds at idle, gets louder under load, never clips or blows up', (id) => {
     const c = CARS[id], idle = run(id, { rpm: c.idle }).o, full = run(id, { rpm: c.redline * 0.8, throttle: 1, boost: 1, speed: 40, exhaust: 3, turbo: 3 }).o;
     expect(rms(idle)).toBeGreaterThan(0.01); expect(rms(full)).toBeGreaterThan(rms(idle) * 1.3); for (const o of [idle, full]) expect(Math.max(...o.map(Math.abs))).toBeLessThanOrEqual(1);
   });
-  it.each(CAR_IDS)('%s: pitch follows rpm through its firing order', (id) => {
-    const c = CARS[id], rpm = 4200, f = (rpm / 120) * c.voice.firing.length, { o } = run(id, { rpm, throttle: 0.9 }, 1); const h = [0.5, 1, 2].reduce((s, k) => s + mag(o, f * k), 0), off = [0.5, 1, 2].reduce((s, k) => s + mag(o, f * k * 1.063), 0); expect(h).toBeGreaterThan(off * 3);
+  it.each(ENGINES)('%s: pitch follows rpm through its firing order', (id) => {
+    const c = CARS[id], rpm = Math.min(4200, c.redline * 0.8), f = (rpm / 120) * c.voice.firing.length, { o } = run(id, { rpm, throttle: 0.9 }, 1); const h = [0.5, 1, 2].reduce((s, k) => s + mag(o, f * k), 0), off = [0.5, 1, 2].reduce((s, k) => s + mag(o, f * k * 1.063), 0); expect(h).toBeGreaterThan(off * 3);
   });
   it('no two cars share a sound', () => {
-    const P = CAR_IDS.map((id) => print(run(id, { rpm: 4000, throttle: 0.8, boost: 0.6 }, 0.5).o)); let least = 9;
+    const P = CAR_IDS.map((id) => print(run(id, { rpm: Math.min(4000, CARS[id].redline * 0.8), speed: 8, throttle: 0.8, boost: 0.6 }, 0.5).o)); let least = 9;
     for (let i = 0; i < P.length; i++) for (let j = 0; j < i; j++) least = Math.min(least, Math.sqrt(P[i].reduce((s, x, k) => s + (x - P[j][k]) ** 2, 0) / P[i].length)); expect(least).toBeGreaterThan(0.2);
+  });
+  it('the electric scooter is silent at rest, whirrs when it moves, rises with speed and has a bell', () => {
+    const at = (rpm: number, throttle = 1) => run('villam', { rpm, throttle, speed: rpm / 340 }).o, top = (o: Float32Array) => { let b = 0, f0 = 0; for (let f = 80; f < 6000; f *= 1.01) { const e = mag(o, f); if (e > b) { b = e; f0 = f; } } return f0; };
+    expect(rms(run('villam', { rpm: 0 }).o)).toBeLessThan(0.002); expect(rms(at(3000))).toBeGreaterThan(0.004); expect(top(at(3600))).toBeGreaterThan(top(at(1200)) * 1.5); expect(rms(run('villam', { rpm: 0, horn: 1 }, 0.3, 0.05).o)).toBeGreaterThan(0.005);
   });
   it('turbo cars surge on lift-off, naturally aspirated cars do not', () => {
     const lift = (id: CarId) => { const { v } = run(id, { rpm: 5000, throttle: 1, boost: 0.9 }); v.p.throttle = 0; v.p.boost = 0; const o = new Float32Array(SR * 0.3); v.render(o); let e = 0; for (let f = 1400; f < 3200; f += 60) e += mag(o, f); return e; }; expect(lift('kitsune')).toBeGreaterThan(lift('falke') * 1.6);

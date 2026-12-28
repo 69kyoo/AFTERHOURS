@@ -9,14 +9,14 @@ import { Btn, GameCtx, useArrows, useGame } from './kit.tsx';
 import { Account, Credits, Logo, Menu, Pause, Rooms, Settings, Title } from './Menus.tsx';
 
 function Hud() {
-  const g = useGame(), ref = useRef<HTMLDivElement>(null), keys = useSettings((s) => s.keys), p = useApp((s) => s.profile)!, n = useApp((s) => s.players.length), net = useApp((s) => s.net), [help, setHelp] = useState(true), cine = useApp((s) => s.cine); useEffect(() => { g.hud.attach(ref.current); const t = setTimeout(() => setHelp(false), 14000); return () => { g.hud.attach(null); clearTimeout(t); }; }, [g]); const K = ({ a }: { a: keyof typeof keys }) => <kbd>{keyName(keys[a])}</kbd>;
+  const g = useGame(), ref = useRef<HTMLDivElement>(null), keys = useSettings((s) => s.keys), p = useApp((s) => s.profile)!, n = useApp((s) => s.players.length), net = useApp((s) => s.net), [help, setHelp] = useState(true), cine = useApp((s) => s.cine), el = CARS[p.user.car].kind === 'scooter'; useEffect(() => { g.hud.attach(ref.current); const t = setTimeout(() => setHelp(false), 14000); return () => { g.hud.attach(null); clearTimeout(t); }; }, [g]); const K = ({ a }: { a: keyof typeof keys }) => <kbd>{keyName(keys[a])}</kbd>;
   return <div className={`hud ${cine ? 'cine' : ''}`} ref={ref}><p className="skip"><K a="camera" /> skip</p><div data-h="tags" className="tags" />
     <div className="corner"><canvas data-h="radar" width={190} height={190} /><div><b data-h="zone" /><span>{net === 'online' ? `${n} online` : net === 'reconnecting' ? 'Reconnecting…' : 'Offline'}</span></div></div>
     <div data-h="drift" className="drift"><b data-h="points" /><span data-h="combo" /><em data-h="angle" /><i><u data-h="grace" /></i></div>
     <div data-h="prompt" className="prompt"><kbd data-h="pkey" /><span data-h="ptext" /></div>
     <div className="driver"><b>{p.user.name}</b><span>Level {levelFor(p.user.rep)}, {CARS[p.user.car].name}</span></div>
     <div data-h="cluster" className="cluster"><canvas data-h="gauge" width={260} height={260} /><div><b data-h="speed" /><span data-h="unit" /></div></div>
-    {help && <div className="help"><p><K a="throttle" /><K a="left" /><K a="brake" /><K a="right" /> drive</p><p><K a="handbrake" /> handbrake</p><p><K a="nitro" /> nitro</p><p><K a="launch" /> launch</p><p><K a="purge" /> purge</p><p><K a="rev" /> rev</p><p><K a="camera" /> camera</p><p><K a="use" /> get out</p></div>}
+    {help && <div className="help"><p><K a="throttle" /><K a="left" /><K a="brake" /><K a="right" /> drive</p><p><K a="handbrake" /> handbrake</p><p><K a="nitro" /> {el ? 'sport mode' : 'nitro'}</p>{!el && <><p><K a="launch" /> launch</p><p><K a="purge" /> purge</p></>}<p><K a="rev" /> {el ? 'hop' : 'rev'}</p><p><K a="camera" /> camera</p><p><K a="use" /> {el ? 'step off' : 'get out'}</p></div>}
   </div>;
 }
 function Players() { const l = useApp((s) => s.players); return <aside className="players" aria-label="Players"><h2>On this street</h2>{l.length ? <table><tbody>{[...l].sort((a, b) => b.rep - a.rep).map((p) => <tr key={p.sid} className={p.me ? 'me' : ''}><td>{p.name}</td><td>Level {p.level}</td><td>{CARS[p.car].name}</td><td>{p.online ? `${p.ping} ms` : 'Away'}</td></tr>)}</tbody></table> : <p className="quiet">You are driving offline.</p>}</aside>; }
