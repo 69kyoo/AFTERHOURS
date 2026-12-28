@@ -32,6 +32,8 @@ export const FIELDS = {
   headlights: opt('BODY', 'Headlights', ['Stock', 'Smoked', 'Angel ring', 'Sleepy eye'], 0),
   taillights: opt('BODY', 'Taillights', ['Stock', 'Round', 'Full bar', 'Smoked'], 0),
 
+  badge: opt('BODY', 'Front badge', ['Fitted', 'Removed'], 0),
+
   rimF: opt('WHEELS', 'Front rim', RIMS, 0), rimR: opt('WHEELS', 'Rear rim', RIMS, 0),
   rimColor: col('WHEELS', 'Rim colour', '#c9ccd4'), lipColor: col('WHEELS', 'Lip colour', '#eceff5'),
   sizeF: num('WHEELS', 'Front size (in)', 15, 20, 18, 1), sizeR: num('WHEELS', 'Rear size (in)', 15, 20, 18, 1),
@@ -66,7 +68,7 @@ export const FIELDS = {
 
 export type FieldKey = keyof typeof FIELDS;
 
-const BOXY: FieldKey[] = ['frontBumper', 'rearBumper', 'skirts', 'widebody', 'spoiler', 'hood', 'roof', 'mirrors', 'exhaust', 'headlights', 'taillights', 'twoTone', 'neon', 'neonColor'];
+const BOXY: FieldKey[] = ['badge', 'frontBumper', 'rearBumper', 'skirts', 'widebody', 'spoiler', 'hood', 'roof', 'mirrors', 'exhaust', 'headlights', 'taillights', 'twoTone', 'neon', 'neonColor'];
 const RIDER: FieldKey[] = ['rimColor', 'paint', 'paint2', 'finish', 'pearl', 'livery', 'stiffness', 'headColor', 'underglow', 'glowColor', 'engine', 'susp', 'tires', 'brakes', 'ecu'];
 /** Whether an option does anything on this sort of vehicle. The garage only shows the ones that do. */
 export const fits = (kind: Kind, k: FieldKey) => (kind === 'car' ? k !== 'livery' : kind === 'scooter' ? RIDER.includes(k) : !BOXY.includes(k));
@@ -130,7 +132,7 @@ export function showBuild(car: CarId): VehicleBuild {
     tofu: { v: { paint: '#8f959f', frontBumper: 0, rearBumper: 0, skirts: 0, spoiler: 0, exhaust: 0, roof: 0, rimF: 7, rimR: 7, rimColor: '#b4b8c0', lipColor: '#c0c4cc', sizeF: 15, sizeR: 15, dishF: 0.1, dishR: 0.1, tyreWF: 195, tyreWR: 195, profile: 0.05, heightF: 0, heightR: 0, camberF: 0, camberR: 0, offsetF: 0, offsetR: 0, finish: 0, headColor: '#ffedc9' }, vinyls: [] },
     tsubame: { v: { paint: '#c3141f', frontBumper: 0, rearBumper: 0, skirts: 0, spoiler: 0, exhaust: 0, rimF: 6, rimR: 6, sizeF: 16, sizeR: 16, dishF: 0.15, dishR: 0.2, tyreWF: 205, tyreWR: 205, profile: 0.15, heightF: -0.025, heightR: -0.025, camberF: -1.5, camberR: -1.5, offsetF: 0.01, offsetR: 0.01, finish: 0 }, vinyls: [] },
     virgola: { v: { paint: '#e2b713', frontBumper: 1, rearBumper: 0, skirts: 1, spoiler: 1, exhaust: 1, rimF: 0, rimR: 0, sizeF: 16, sizeR: 16, dishF: 0.15, dishR: 0.2, tyreWF: 195, tyreWR: 195, profile: 0.15, heightF: -0.03, heightR: -0.03, camberF: -1.5, camberR: -1.5, offsetF: 0.01, offsetR: 0.01, finish: 0, headColor: '#ffedc9' }, vinyls: [] },
-    arany: { v: { paint: '#c6a45a', frontBumper: 0, rearBumper: 0, skirts: 0, spoiler: 0, exhaust: 1, rimF: 4, rimR: 4, rimColor: '#a9aeb8', lipColor: '#d6d9e0', sizeF: 17, sizeR: 17, dishF: 0.1, dishR: 0.12, tyreWF: 205, tyreWR: 205, profile: 0.1, heightF: -0.02, heightR: -0.015, camberF: -0.5, camberR: -1, offsetF: 0, offsetR: 0, finish: 4, headColor: '#fff0cf' }, vinyls: [] },
+    arany: { v: { paint: '#c6a45a', frontBumper: 0, rearBumper: 0, skirts: 0, spoiler: 0, exhaust: 1, rimF: 4, rimR: 4, rimColor: '#8b909a', lipColor: '#aeb3bc', sizeF: 17, sizeR: 17, dishF: 0.1, dishR: 0.12, tyreWF: 205, tyreWR: 205, profile: 0.1, heightF: -0.02, heightR: -0.015, camberF: -0.5, camberR: -1, offsetF: 0, offsetR: 0, finish: 4, headColor: '#fff0cf' }, vinyls: [] },
     kurier: { v: { paint: '#0a6b3c', paint2: '#f2c200', rimF: 7, rimR: 7, sizeF: 16, sizeR: 16, dishF: 0.1, dishR: 0.1, tyreWF: 215, tyreWR: 215, profile: 0.05, heightF: 0, heightR: 0, camberF: 0, camberR: 0, offsetF: 0, offsetR: 0, finish: 0, headColor: '#fff0cf', rimColor: '#a4a8b0', lipColor: '#b4b8c0' }, vinyls: [] },
     hajdu: { v: { paint: '#f1f3f4', paint2: '#1f7fd0', rimF: 7, rimR: 7, rimColor: '#aeb2ba', sizeF: 20, sizeR: 20, dishF: 0, dishR: 1, tyreWF: 275, tyreWR: 325, profile: 0.05, heightF: 0, heightR: 0, camberF: 0, camberR: 0, offsetF: 0, offsetR: 0, finish: 0, headColor: '#fff0cf', lipColor: '#9a9ea8', interior: true, interiorColor: '#aebfd8' }, vinyls: [] },
     villam: { v: { paint: '#63666d', paint2: '#ff6a13', rimColor: '#23252b', offsetF: 0, offsetR: 0, heightF: 0, heightR: 0, finish: 2, glowColor: '#ff6a13' }, vinyls: [] },

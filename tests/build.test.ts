@@ -27,6 +27,11 @@ describe('vehicle configuration', () => {
   it('only offers parts that fit the vehicle', () => {
     expect(fits('car', 'spoiler')).toBe(true); for (const k of ['van', 'bus', 'scooter'] as const) expect(fits(k, 'spoiler'), k).toBe(false); expect(fits('scooter', 'turbo')).toBe(false); for (const k of ['car', 'van', 'bus', 'scooter'] as const) expect(fits(k, 'paint'), k).toBe(true);
   });
+  it('fits a front badge by default, also on builds saved before the option existed, and lets it be removed', () => {
+    for (const c of CAR_IDS) expect(showBuild(c).v.badge, c).toBe(0);
+    const old = JSON.parse(JSON.stringify(showBuild('arany'))); delete old.v.badge; expect(sanitizeBuild(old).v.badge).toBe(0); old.v.badge = 1; expect(sanitizeBuild(old).v.badge).toBe(1);
+    expect(fits('car', 'badge')).toBe(true); for (const k of ['van', 'bus', 'scooter'] as const) expect(fits(k, 'badge'), k).toBe(false);
+  });
   it('gives builds saved under the old invented names their real name, and leaves the player\'s own names alone', () => {
     expect(sanitizeBuild({ ...showBuild('falke'), name: 'FALKE 328S' }).name).toBe('BMW 328i'); expect(sanitizeBuild({ ...showBuild('falke'), name: 'Night bus' }).name).toBe('Night bus');
   });

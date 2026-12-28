@@ -50,7 +50,7 @@ export class CarView {
 
   setBuild(b: VehicleBuild, plate = this.plate) {
     const v = b.v, old = this.build; this.build = b;
-    const key = [b.car, v.frontBumper, v.rearBumper, v.skirts, v.widebody, v.spoiler, v.hood, v.roof, v.mirrors, v.exhaust, v.twoTone === 2, v.susp >= 2].join();
+    const key = [b.car, v.frontBumper, v.rearBumper, v.skirts, v.widebody, v.spoiler, v.hood, v.roof, v.mirrors, v.exhaust, v.badge, v.headlights, v.taillights, v.twoTone === 2, v.susp >= 2].join();
     const rebody = key !== this.bodyKey, reskin = rebody || plate !== this.plate || !old || JSON.stringify([old.vinyls, v2(old)]) !== JSON.stringify([b.vinyls, v2(b)]);
     this.bodyKey = key; this.plate = plate;
     if (reskin) { this.skin?.map.dispose(); this.skin?.mask.dispose(); const k = CARS[b.car].kind; this.skin = k === 'car' ? paintSkin(b, plate, this.res) : k === 'scooter' ? paintScooter(b, this.res) : paintBoxy(b, plate, this.res); }

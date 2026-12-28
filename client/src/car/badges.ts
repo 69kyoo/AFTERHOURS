@@ -8,7 +8,7 @@ import type { C } from './skin.ts';
  */
 type Mark = 'nissan' | 'bmw' | 'honda' | 'subaru' | 'mercedes' | 'suzuki' | 'fiat' | 'vw' | 'volvo';
 /** Emblem, lettering on the tail (left, right), and where things sit: height and radius at the front and the back. */
-interface Badge { mark: Mark; left: string; right: string; /** Left out when the nose is debadged. */ front?: [number, number]; rear: [number, number]; text: number; ink?: string; font?: string; tint?: string; /** Centre of the lettering as a share of the half width. */ tx?: number }
+interface Badge { mark: Mark; left: string; right: string; front?: [number, number]; rear: [number, number]; text: number; ink?: string; font?: string; tint?: string; /** Centre of the lettering as a share of the half width. */ tx?: number }
 export const BADGES: Partial<Record<CarId, Badge>> = {
   raijin: { mark: 'nissan', left: 'SKYLINE', right: 'GT-R', front: [0.66, 0.046], rear: [0.88, 0.04], text: 0.925 },
   falke: { mark: 'bmw', left: '', right: '328i', front: [0.708, 0.036], rear: [0.88, 0.04], text: 0.83, tx: 0.31 },
@@ -19,7 +19,7 @@ export const BADGES: Partial<Record<CarId, Badge>> = {
   tofu: { mark: 'suzuki', left: 'SUZUKI', right: 'WAGON R+', front: [0.728, 0.062], rear: [0.93, 0.05], text: 0.93 },
   tsubame: { mark: 'suzuki', left: 'SUZUKI', right: 'SWIFT', front: [0.695, 0.066], rear: [0.92, 0.058], text: 0.87 },
   virgola: { mark: 'fiat', left: 'PUNTO', right: 'GT', front: [0.595, 0.048], rear: [0.88, 0.042], text: 0.86 },
-  arany: { mark: 'vw', left: 'Passat', right: 'TDI', rear: [0.89, 0.046], text: 0.865, tx: 0.37, font: '700' },
+  arany: { mark: 'vw', left: 'PASSAT', right: 'TDI', front: [0.622, 0.066], rear: [0.936, 0.044], text: 0.925, tx: 0.42, font: '700' },
   kurier: { mark: 'vw', left: 'Transporter', right: 'TDI', front: [0.83, 0.105], rear: [1.0, 0.07], text: 1.0, font: '700' },
   hajdu: { mark: 'volvo', left: 'VOLVO', right: 'CIVIS 12', front: [0.645, 0.085], rear: [1.44, 0.06], text: 1.25, ink: '#3a3e48' },
 };
@@ -49,8 +49,8 @@ export function paintBadges(c: C, car: CarId, paint: string, front = '#08080c', 
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = paint; if (cut) c.clearRect(X0 + 128, Y0, 192, 64); else c.fillRect(X0 + 128, Y0, 192, 64); c.font = `${b.font ?? 'italic 800'} 29px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'center'; for (const [i, s] of [b.left, b.right].entries()) { const y = Y0 + 16 + i * 32; c.fillStyle = light ? 'rgba(255,255,255,0.5)' : 'rgba(5,5,12,0.65)'; c.fillText(s, X0 + 225, y + 2.5, 184); c.fillStyle = b.ink ?? (light ? '#2b2e36' : SILVER); c.fillText(s, X0 + 224, y + 1, 184); } c.restore();
 }
 /** Sticks the badges on. `on` gives a point on the nose or tail at some height above the panel. */
-export function addBadges(g: Geo, car: CarId, w: number, on: (front: boolean, x: number, y: number, off: number) => V3) {
+export function addBadges(g: Geo, car: CarId, w: number, on: (front: boolean, x: number, y: number, off: number) => V3, debadged = false) {
   const b = BADGES[car]; if (!b) return; g.color('#ffffff', 0.85); const u = (px: number, py: number): [number, number] => [px / A, 1 - py / A];
-  for (const front of [true, false]) { const at = front ? b.front : b.rear; if (!at) continue; const [y, r] = at, d = front ? 1 : -1, cx = X0 + (front ? 32 : 96); g.grid(16, 2, (i, j) => { const a = (i / 16) * 6.2832, k = [0, 0.94, 1][j], x = Math.cos(a) * k, q = Math.sin(a) * k, p = on(front, d * x * r, y + q * r, 0.014 - (j === 2 ? 0.012 : 0)); return [...p, ...u(cx + x * 30, Y0 + 32 - q * 30)]; }, !front); }
+  for (const front of [true, false]) { const at = front ? (debadged ? undefined : b.front) : b.rear; if (!at) continue; const [y, r] = at, d = front ? 1 : -1, cx = X0 + (front ? 32 : 96); g.grid(16, 2, (i, j) => { const a = (i / 16) * 6.2832, k = [0, 0.94, 1][j], x = Math.cos(a) * k, q = Math.sin(a) * k, p = on(front, d * x * r, y + q * r, 0.014 - (j === 2 ? 0.012 : 0)); return [...p, ...u(cx + x * 30, Y0 + 32 - q * 30)]; }, !front); }
   const h = 0.036, W = h * 5.2; for (const [i, s] of [b.left, b.right].entries()) if (s) { const x0 = (i ? -1 : 1) * w * (b.tx ?? 0.52); g.grid(8, 1, (p, q) => { const f = p / 8; return [...on(false, x0 + W * (1 - 2 * f), b.text + (q ? h : -h), 0.004), ...u(X0 + 129 + f * 190, Y0 + i * 32 + (q ? 1 : 31))]; }, false); }
 }
