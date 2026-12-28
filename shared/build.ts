@@ -96,7 +96,7 @@ const n = (v: unknown, a: number, b: number, d: number) => (typeof v === 'number
 
 /** Coerces anything into a legal build. The server runs this on every build a client submits. */
 /** Builds saved before the cars got their real names fall back to the current default name. */
-const OLD_NAMES = ['RAIJIN GT-X', 'FALKE 328S', 'SUZUME TYPE-S', 'KITSUNE 200K', 'BOREAL S-RALLY', 'STERN 500 COUPE', 'VW PASSAT 1.9 TDI'], rename = (s: string) => (OLD_NAMES.includes(s) ? '' : s);
+const OLD_NAMES = ['RAIJIN GT-X', 'FALKE 328S', 'SUZUME TYPE-S', 'KITSUNE 200K', 'BOREAL S-RALLY', 'STERN 500 COUPE', 'VW PASSAT 1.9 TDI', 'VW PASSAT 1.9 PD'], rename = (s: string) => (OLD_NAMES.includes(s) ? '' : s);
 export function sanitizeBuild(raw: unknown, fallbackCar: CarId = 'kitsune'): VehicleBuild {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
   const car: CarId = CAR_IDS.includes(r.car) ? r.car : fallbackCar;

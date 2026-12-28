@@ -122,7 +122,7 @@ export const CARS: Record<CarId, CarSpec> = {
     voice: { label: 'I4 1.4 turbo', firing: even(4), pipes: [0.88, 0.62, 1.55], bite: 0.48, muffle: 0.34, intake: 0.45, mech: 0.45, uneven: 0.3, turbo: 0.7, whistleHz: 9800, flutter: 0.55, gain: 0.9, horn: [370, 466] },
   },
   arany: {
-    id: 'arany', kind: 'car', name: 'VW PASSAT 1.9 PD', maker: 'Volkswagen', blurb: 'Gold B5.5 with the pump-injector diesel. A calm family sedan until you rev it standing still.',
+    id: 'arany', kind: 'car', name: 'VW PASSAT 1.9 PDTDI', maker: 'Volkswagen', blurb: 'Gold B5.5 with the pump-injector diesel. A calm family sedan until you rev it standing still.',
     drive: 'FWD', frontSplit: 1, mass: 1430, length: 4.7, width: 1.746, height: 1.46, wheelbase: 2.7, track: 1.51, wheelRadius: 0.316, frontBias: 0.6,
     idle: 850, redline: 4900, torque: 335, curve: [0.4, 0.66, 0.96, 1, 0.98, 0.9, 0.78, 0.6],
     gears: [3.78, 2.06, 1.35, 0.97, 0.74], final: 3.4, turboGain: 0.34, spool: 1.5,

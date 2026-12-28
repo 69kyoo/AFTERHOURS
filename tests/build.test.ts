@@ -33,7 +33,7 @@ describe('vehicle configuration', () => {
     expect(fits('car', 'badge')).toBe(true); for (const k of ['van', 'bus', 'scooter'] as const) expect(fits(k, 'badge'), k).toBe(false);
   });
   it('gives builds saved under the old invented names their real name, and leaves the player\'s own names alone', () => {
-    expect(sanitizeBuild({ ...showBuild('falke'), name: 'FALKE 328S' }).name).toBe('BMW 328i'); expect(sanitizeBuild({ ...showBuild('arany'), name: 'VW PASSAT 1.9 TDI' }).name).toBe('VW PASSAT 1.9 PD'); expect(sanitizeBuild({ ...showBuild('falke'), name: 'Night bus' }).name).toBe('Night bus');
+    expect(sanitizeBuild({ ...showBuild('falke'), name: 'FALKE 328S' }).name).toBe('BMW 328i'); for (const n of ['VW PASSAT 1.9 TDI', 'VW PASSAT 1.9 PD']) expect(sanitizeBuild({ ...showBuild('arany'), name: n }).name).toBe('VW PASSAT 1.9 PDTDI'); expect(sanitizeBuild({ ...showBuild('falke'), name: 'Night bus' }).name).toBe('Night bus');
   });
   it('upgrades change the physics', () => {
     const b = showBuild('kitsune'), base = tune(b); b.v.engine = 3; b.v.tires = 3; b.v.brakes = 3; const up = tune(b);
