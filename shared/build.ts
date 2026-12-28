@@ -40,7 +40,7 @@ export const FIELDS = {
   profile: num('WHEELS', 'Tyre stretch', 0, 1, 0.4),
 
   paint: col('PAINT', 'Main colour', '#d8d9e2'), paint2: col('PAINT', 'Second colour', '#16161c'),
-  finish: opt('PAINT', 'Finish', ['Gloss', 'Metallic', 'Matte', 'Pearlescent'], 1),
+  finish: opt('PAINT', 'Finish', ['Gloss', 'Metallic', 'Matte', 'Pearlescent', 'Metal flake'], 1),
   pearl: col('PAINT', 'Pearl flip', '#6a3cff'),
   twoTone: opt('PAINT', 'Two-tone', ['Off', 'Lower half', 'Black roof', 'Fade back'], 0),
   livery: opt('PAINT', 'Livery', ['Service', 'Plain'], 0),
@@ -130,6 +130,7 @@ export function showBuild(car: CarId): VehicleBuild {
     tofu: { v: { paint: '#8f959f', frontBumper: 0, rearBumper: 0, skirts: 0, spoiler: 0, exhaust: 0, roof: 0, rimF: 7, rimR: 7, rimColor: '#b4b8c0', lipColor: '#c0c4cc', sizeF: 15, sizeR: 15, dishF: 0.1, dishR: 0.1, tyreWF: 195, tyreWR: 195, profile: 0.05, heightF: 0, heightR: 0, camberF: 0, camberR: 0, offsetF: 0, offsetR: 0, finish: 0, headColor: '#ffedc9' }, vinyls: [] },
     tsubame: { v: { paint: '#c3141f', frontBumper: 0, rearBumper: 0, skirts: 0, spoiler: 0, exhaust: 0, rimF: 6, rimR: 6, sizeF: 16, sizeR: 16, dishF: 0.15, dishR: 0.2, tyreWF: 205, tyreWR: 205, profile: 0.15, heightF: -0.025, heightR: -0.025, camberF: -1.5, camberR: -1.5, offsetF: 0.01, offsetR: 0.01, finish: 0 }, vinyls: [] },
     virgola: { v: { paint: '#e2b713', frontBumper: 1, rearBumper: 0, skirts: 1, spoiler: 1, exhaust: 1, rimF: 0, rimR: 0, sizeF: 16, sizeR: 16, dishF: 0.15, dishR: 0.2, tyreWF: 195, tyreWR: 195, profile: 0.15, heightF: -0.03, heightR: -0.03, camberF: -1.5, camberR: -1.5, offsetF: 0.01, offsetR: 0.01, finish: 0, headColor: '#ffedc9' }, vinyls: [] },
+    arany: { v: { paint: '#c6a45a', frontBumper: 0, rearBumper: 0, skirts: 0, spoiler: 0, exhaust: 1, rimF: 4, rimR: 4, rimColor: '#a9aeb8', lipColor: '#d6d9e0', sizeF: 17, sizeR: 17, dishF: 0.1, dishR: 0.12, tyreWF: 205, tyreWR: 205, profile: 0.1, heightF: -0.02, heightR: -0.015, camberF: -0.5, camberR: -1, offsetF: 0, offsetR: 0, finish: 4, headColor: '#fff0cf' }, vinyls: [] },
     kurier: { v: { paint: '#0a6b3c', paint2: '#f2c200', rimF: 7, rimR: 7, sizeF: 16, sizeR: 16, dishF: 0.1, dishR: 0.1, tyreWF: 215, tyreWR: 215, profile: 0.05, heightF: 0, heightR: 0, camberF: 0, camberR: 0, offsetF: 0, offsetR: 0, finish: 0, headColor: '#fff0cf', rimColor: '#a4a8b0', lipColor: '#b4b8c0' }, vinyls: [] },
     hajdu: { v: { paint: '#f1f3f4', paint2: '#1f7fd0', rimF: 7, rimR: 7, rimColor: '#aeb2ba', sizeF: 20, sizeR: 20, dishF: 0, dishR: 1, tyreWF: 275, tyreWR: 325, profile: 0.05, heightF: 0, heightR: 0, camberF: 0, camberR: 0, offsetF: 0, offsetR: 0, finish: 0, headColor: '#fff0cf', lipColor: '#9a9ea8', interior: true, interiorColor: '#aebfd8' }, vinyls: [] },
     villam: { v: { paint: '#63666d', paint2: '#ff6a13', rimColor: '#23252b', offsetF: 0, offsetR: 0, heightF: 0, heightR: 0, finish: 2, glowColor: '#ff6a13' }, vinyls: [] },

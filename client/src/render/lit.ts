@@ -53,16 +53,16 @@ export function litMaterial(rig: LightRig, o: LitOptions = {}) {
   const m = new THREE.ShaderMaterial({
     defines: { ...(o.map ? { USE_SKIN_MAP: 1 } : {}) }, transparent: (o.opacity ?? 1) < 1, side: o.side ?? THREE.FrontSide,
     uniforms: {
-      uMap: { value: o.map ?? null }, uGloss: { value: o.gloss ?? 0.5 }, uMetal: { value: o.metal ?? 0 }, uOpacity: { value: o.opacity ?? 1 }, uPearl: { value: o.pearl ?? new THREE.Color(0) }, uGlow: { value: o.glow ?? 0 },
+      uMap: { value: o.map ?? null }, uGloss: { value: o.gloss ?? 0.5 }, uMetal: { value: o.metal ?? 0 }, uOpacity: { value: o.opacity ?? 1 }, uPearl: { value: o.pearl ?? new THREE.Color(0) }, uGlow: { value: o.glow ?? 0 }, uFlake: { value: 0 },
       uLP: { value: rig.pos }, uLC: { value: rig.col }, uAmb: rig.ambient, uTint: { value: new THREE.Color(1, 1, 1) },
       uFog: { value: NIGHT.fog }, uFogD: NIGHT.fogDensity, uZen: { value: NIGHT.zenith }, uHor: { value: NIGHT.horizon },
     },
     vertexShader: `
-      attribute vec4 color; varying vec4 vC; varying vec3 vN, vW; varying vec2 vUv2;
+      attribute vec4 color; varying vec4 vC; varying vec3 vN, vW, vO; varying vec2 vUv2;
       #include <common>
       #include <skinning_pars_vertex>
       void main(){
-        vC = color; vUv2 = uv;
+        vC = color; vUv2 = uv; vO = position;
         #include <beginnormal_vertex>
         #include <skinbase_vertex>
         #include <skinnormal_vertex>
@@ -73,8 +73,8 @@ export function litMaterial(rig: LightRig, o: LitOptions = {}) {
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: `
-      varying vec4 vC; varying vec3 vN, vW; varying vec2 vUv2;
-      uniform sampler2D uMap; uniform float uGloss, uMetal, uOpacity, uAmb, uFogD, uGlow; uniform vec3 uPearl, uFog, uZen, uHor, uTint; uniform vec4 uLP[${LIGHTS}]; uniform vec3 uLC[${LIGHTS}];
+      varying vec4 vC; varying vec3 vN, vW, vO; varying vec2 vUv2;
+      uniform sampler2D uMap; uniform float uFlake, uGloss, uMetal, uOpacity, uAmb, uFogD, uGlow; uniform vec3 uPearl, uFog, uZen, uHor, uTint; uniform vec4 uLP[${LIGHTS}]; uniform vec3 uLC[${LIGHTS}];
       vec3 street(vec3 r, vec3 p, float rough){
         float up = r.y;
         vec3 c = mix(uHor * 1.25, uZen, smoothstep(0.0, 0.65, up));
@@ -87,15 +87,20 @@ export function litMaterial(rig: LightRig, o: LitOptions = {}) {
         if(p.y < -1.0 && up > 0.0){ vec2 q = r.xz / max(up, 0.12) * 2.3 + p.xz; float w = mix(0.05, 0.3, rough), s = abs(fract(q.x / 2.6 + 0.25) - 0.5) * 2.6; c += vec3(0.86,0.95,1.0) * smoothstep(w + 0.26, w, s) * smoothstep(0.08, 0.4, up) * (0.75 + 0.25 * step(0.12, fract(q.y / 3.1))) * mix(1.35, 0.45, rough); }
         return c;
       }
+      vec3 h3(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+      // What bare metal sees: a dark floor, a bright line of city light along the horizon and a sky that fades upwards.
+      float metalSky(float up){ return mix(0.05, 0.34, smoothstep(-0.6, -0.04, up)) + 1.15 * smoothstep(-0.12, 0.2, up) * smoothstep(0.75, 0.12, up) + 0.3 * smoothstep(0.5, 1.0, up); }
       void main(){
         #ifdef USE_SKIN_MAP
-          vec4 tx = texture2D(uMap, vUv2); vec3 base = tx.rgb * vC.rgb; float g = uGloss * vC.a * tx.a;
+          vec4 tx = texture2D(uMap, vUv2); if(tx.a < 0.4) discard; // painted-out areas are real holes: lamps, grille, intakes
+          vec3 base = tx.rgb * vC.rgb; float g = uGloss * vC.a;
         #else
           vec3 base = vC.rgb; float g = uGloss * vC.a;
         #endif
         base *= uTint;
         float nn = dot(vN, vN); vec3 N = nn > 1e-6 ? vN * inversesqrt(nn) : vec3(0.0, 1.0, 0.0); if(!gl_FrontFacing) N = -N;
         vec3 V = normalize(cameraPosition - vW); float ndv = max(dot(N, V), 0.0);
+        float dist = length(cameraPosition - vW);
         vec3 dif = mix(vec3(0.10,0.075,0.15), vec3(0.30,0.25,0.46), N.y * 0.5 + 0.5) * uAmb;
         dif += vec3(0.26,0.28,0.42) * max(dot(N, normalize(vec3(-0.4,0.7,0.5))), 0.0) * uAmb;
         vec3 spec = vec3(0.0);
@@ -110,8 +115,22 @@ export function litMaterial(rig: LightRig, o: LitOptions = {}) {
         vec3 refl = street(reflect(-V, N), vW, 1.0 - g) * (f0 + (1.0 - f0) * fr * 0.75) * g * 1.5;
         base += uPearl * pow(1.0 - ndv, 2.0) * 0.85 * g;
         vec3 c = base * dif * mix(1.0, 0.62, uMetal * g) + refl + spec * mix(vec3(1.0), base + 0.35, uMetal) + base * uGlow;
-        float a = uOpacity; if(a < 1.0) a = min(1.0, a + fr * 0.4 + dot(refl, vec3(0.25)));
-        float dist = length(cameraPosition - vW); float f = 1.0 - exp(-uFogD * uFogD * dist * dist);
+        // Metal-flake paint: the colour comes from the reflection itself, so panels swing from near black to bright gold,
+        // with tilted flakes that sparkle under the lamps and a clear coat on top.
+        float fk = uFlake * step(0.9, vC.a);
+        #ifdef USE_SKIN_MAP
+          fk *= smoothstep(0.05, 0.16, max(base.r, max(base.g, base.b))) * smoothstep(0.85, 0.97, tx.a); if(vUv2.y < 0.0625){ float sw = floor(vUv2.x * 16.0); if(sw > 1.5 && abs(sw - 9.0) > 0.5) fk = 0.0; } // trim swatches keep their own finish
+        #endif
+        if(fk > 0.01){
+          vec3 fl = h3(floor(vO * 330.0)) - 0.5; float near = smoothstep(9.0, 2.0, dist); vec3 Nf = normalize(N + fl * (0.16 + 0.3 * near)), Rf = reflect(-V, normalize(N + fl * 0.022 * near)); vec3 lit = vec3(0.0), spk = vec3(0.0);
+          for(int i = 0; i < ${LIGHTS}; i++){ vec3 L = uLP[i].xyz - vW; float d2 = dot(L, L); L *= inversesqrt(d2); vec3 lc = uLC[i] * (26.0 / (d2 + 22.0)); vec3 H = normalize(L + V); lit += lc * (0.42 + pow(max(dot(N, H), 0.0), 9.0) * 1.5); spk += lc * pow(max(dot(Nf, H), 0.0), 90.0) * (0.5 + 1.8 * near * step(0.28, fl.x)); }
+          vec3 env = vec3(0.78,0.66,0.72) * uAmb + lit * 0.62; float flop = mix(0.42, 1.0, pow(ndv, 0.8));
+          vec3 m = base * (env * metalSky(Rf.y) * 1.25 * flop + lit * 0.36 + spk * 1.5); vec3 coat = street(reflect(-V, N), vW, 0.04);
+          c = mix(c, m + coat * (0.1 + 0.75 * fr) + spec * 0.55, fk);
+        }
+        float a = uOpacity; if(a < 1.0 && vC.a < 0.93) a = 0.1 + 0.62 * step(0.12, max(vC.r, max(vC.g, vC.b)) - min(vC.r, min(vC.g, vC.b))); // clear or tinted lens glass
+        if(a < 1.0) a = min(1.0, a + fr * 0.4 + dot(refl, vec3(0.25)));
+        float f = 1.0 - exp(-uFogD * uFogD * dist * dist);
         gl_FragColor = vec4(mix(c, uFog, f), a);
       }`,
   });

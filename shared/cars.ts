@@ -1,5 +1,5 @@
 /** The vehicles, modelled on real ones (see README: unofficial, not affiliated with any maker). Ids are internal and stored in profiles, so they stay as they are: driving character, drivetrain and engine voice. Body shape lives in the client. */
-export const CAR_IDS = ['raijin', 'falke', 'suzume', 'kitsune', 'boreal', 'stern', 'tofu', 'tsubame', 'virgola', 'kurier', 'hajdu', 'villam'] as const;
+export const CAR_IDS = ['raijin', 'falke', 'suzume', 'kitsune', 'boreal', 'stern', 'tofu', 'tsubame', 'virgola', 'arany', 'kurier', 'hajdu', 'villam'] as const;
 export type CarId = (typeof CAR_IDS)[number];
 
 /** Parameters for the engine synthesiser. Every car has its own firing order, pipework and turbo. */
@@ -16,6 +16,8 @@ export interface EngineVoice {
   gain: number;
   /** Diesel knock, 0..1. Air brakes that hiss when the vehicle stops. Hub motor whine instead of cylinders. Horn notes in Hz. */
   diesel?: number; air?: boolean; electric?: boolean; horn?: [number, number];
+  /** Revved at a standstill, this one loses its temper: distortion, bangs, a screaming turbo, flames and soot. */
+  beast?: boolean;
 }
 
 /** What sort of thing it is. Decides the model, the collision shape, the cameras and which options the garage offers. */
@@ -118,6 +120,14 @@ export const CARS: Record<CarId, CarSpec> = {
     gears: [3.6, 2.1, 1.44, 1.08, 0.85], final: 3.7, turboGain: 0.36, spool: 1.1,
     steerMax: 0.7, steerRate: 5.5, gripF: 1.13, gripR: 0.97, slideR: 0.74, springHz: 2.0, damping: 0.44, brake: 1.04, drag: 0.4,
     voice: { label: 'I4 1.4 turbo', firing: even(4), pipes: [0.88, 0.62, 1.55], bite: 0.48, muffle: 0.34, intake: 0.45, mech: 0.45, uneven: 0.3, turbo: 0.7, whistleHz: 9800, flutter: 0.55, gain: 0.9, horn: [370, 466] },
+  },
+  arany: {
+    id: 'arany', kind: 'car', name: 'VW PASSAT 1.9 TDI', maker: 'Volkswagen', blurb: 'Gold B5.5 with the pump-injector diesel. A calm family sedan until you rev it standing still.',
+    drive: 'FWD', frontSplit: 1, mass: 1430, length: 4.7, width: 1.746, height: 1.46, wheelbase: 2.7, track: 1.51, wheelRadius: 0.316, frontBias: 0.6,
+    idle: 850, redline: 4900, torque: 335, curve: [0.4, 0.66, 0.96, 1, 0.98, 0.9, 0.78, 0.6],
+    gears: [3.78, 2.06, 1.35, 0.97, 0.74], final: 3.4, turboGain: 0.34, spool: 1.5,
+    steerMax: 0.7, steerRate: 5.2, gripF: 1.13, gripR: 0.98, slideR: 0.75, springHz: 1.95, damping: 0.45, brake: 1.08, drag: 0.37,
+    voice: { label: 'I4 1.9 PD diesel', firing: even(4), pipes: [0.7, 0.7, 2.65], bite: 0.74, muffle: 0.58, intake: 0.24, mech: 0.55, uneven: 0.13, turbo: 0.85, whistleHz: 9200, flutter: 0.7, gain: 0.78, diesel: 0.75, horn: [392, 494], beast: true },
   },
   kurier: {
     id: 'kurier', kind: 'van', name: 'VW TRANSPORTER POSTA', maker: 'Volkswagen', blurb: 'Magyar Posta T5 with a five-cylinder diesel. The parcels are strapped down. Probably.',

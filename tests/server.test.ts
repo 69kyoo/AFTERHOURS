@@ -37,7 +37,7 @@ class Bot {
 
 describe('accounts and persistence', () => {
   it('registers, rejects bad logins, and keeps garage data between sessions', async () => {
-    const reg = await api('POST', '/api/register', { name: 'DriftKing', password: 'correct horse' }); expect(reg.status).toBe(200); expect(Object.keys(reg.body.garage)).toHaveLength(12); expect(JSON.stringify(reg.body)).not.toMatch(/hash|salt/);
+    const reg = await api('POST', '/api/register', { name: 'DriftKing', password: 'correct horse' }); expect(reg.status).toBe(200); expect(Object.keys(reg.body.garage)).toHaveLength(13); expect(JSON.stringify(reg.body)).not.toMatch(/hash|salt/);
     expect((await api('POST', '/api/register', { name: 'driftking', password: 'another pass' })).status).toBe(409); expect((await api('POST', '/api/login', { name: 'DriftKing', password: 'wrong' })).status).toBe(401); expect((await api('POST', '/api/register', { name: 'ab', password: 'short' })).status).toBe(400);
     const b = randomBuild('stern', 5); expect((await api('PUT', '/api/garage', b, reg.body.token)).body.build).toEqual(b); const sv = await api('POST', '/api/builds', b, reg.body.token); await api('PUT', '/api/car', { car: 'stern' }, reg.body.token); await api('PUT', '/api/look', { top: 1, hat: 1 }, reg.body.token);
     const again = await api('POST', '/api/login', { name: 'DriftKing', password: 'correct horse' }); expect(again.body.garage.stern).toEqual(b); expect(again.body.saved[0]).toEqual({ id: sv.body.id, build: b }); expect(again.body.user.car).toBe('stern'); expect(again.body.user.look.top).toBe(1);

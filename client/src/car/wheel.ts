@@ -38,5 +38,5 @@ export function buildWheel(s: WheelSpec, lod: 0 | 1 | 2): THREE.BufferGeometry {
   return g.build(35);
 }
 /** Red four-pot caliper for a rim of radius 1, hugging the disc. */
-export function buildCaliper() { const g = new Geo(), n = 6, P = (i: number, r: number, x: number): [number, number, number] => { const a = -0.42 + (i / n) * 0.84; return [x, Math.sin(a) * r, Math.cos(a) * r]; }; g.color('#c4161f', 0.9); for (const [r0, x0, r1, x1] of [[0.5, 0.03, 0.8, 0.03], [0.8, 0.03, 0.8, -0.03], [0.5, -0.03, 0.5, 0.03]]) g.grid(n, 1, (i, j) => P(i, j ? r1 : r0, j ? x1 : x0)); for (const i of [0, n]) g.quad(P(i, 0.5, 0.03), P(i, 0.8, 0.03), P(i, 0.8, -0.03), P(i, 0.5, -0.03)); return g.build(40); }
+export function buildCaliper(color = '#c4161f') { const g = new Geo(), n = 6, P = (i: number, r: number, x: number): [number, number, number] => { const a = -0.42 + (i / n) * 0.84; return [x, Math.sin(a) * r, Math.cos(a) * r]; }; g.color(color, 0.9); for (const [r0, x0, r1, x1] of [[0.5, 0.03, 0.8, 0.03], [0.8, 0.03, 0.8, -0.03], [0.5, -0.03, 0.5, 0.03]]) g.grid(n, 1, (i, j) => P(i, j ? r1 : r0, j ? x1 : x0)); for (const i of [0, n]) g.quad(P(i, 0.5, 0.03), P(i, 0.8, 0.03), P(i, 0.8, -0.03), P(i, 0.5, -0.03)); return g.build(40); }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

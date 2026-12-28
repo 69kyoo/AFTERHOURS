@@ -32,5 +32,12 @@ describe('engine synthesis', () => {
     const base = { rpm: 5000, throttle: 0.5 }, b = rms(run('raijin', base).o); for (const p of [{ purge: 1 }, { nitro: 1 }, { skid: 1, speed: 20 }]) expect(rms(run('raijin', { ...base, rpm: 1000, throttle: 0, ...p }).o)).toBeGreaterThan(rms(run('raijin', { ...base, rpm: 1000, throttle: 0 }).o) * 1.05);
     const { v } = run('raijin', base); v.pop(1); const o = new Float32Array(SR * 0.05); v.render(o); expect(rms(o)).toBeGreaterThan(b); expect(rms(run('raijin', { ...base, throttle: 1, limit: 1 }).o)).toBeLessThan(rms(run('raijin', { ...base, throttle: 1 }).o));
   });
+  it('the Passat turns brutal when it rages: louder, torn, with a screaming turbo, but it never clips', () => {
+    const p = { rpm: 4300, throttle: 1, boost: 0.85 }, calm = run('arany', p).o, mad = run('arany', { ...p, rage: 1 }).o, band = (o: Float32Array, a: number, b: number) => { let e = 0; for (let f = a; f < b; f *= 1.012) e += mag(o, f) ** 2; return Math.sqrt(e); };
+    expect(rms(mad)).toBeGreaterThan(rms(calm) * 1.25); expect(band(mad, 1500, 5000)).toBeGreaterThan(band(calm, 1500, 5000) * 2.5); expect(band(mad, 7500, 10000)).toBeGreaterThan(band(calm, 7500, 10000) * 2.5); expect(Math.max(...mad.map(Math.abs))).toBeLessThanOrEqual(1);
+  });
+  it('a bang shakes the floor only while it rages', () => {
+    const low = (rage: number) => { const { v } = run('arany', { rpm: 3000, throttle: 1, rage }); const a = new Float32Array(SR * 0.12), b = new Float32Array(SR * 0.12); v.render(a); v.pop(1); v.render(b); const E = (o: Float32Array) => { let e = 0; for (let f = 34; f < 90; f += 4) e += mag(o, f) ** 2; return Math.sqrt(e); }; return E(b) - E(a); }; expect(low(1)).toBeGreaterThan(Math.abs(low(0)) + 0.1);
+  });
   it('is cheap enough for a full street', () => { const v = new CarVoice(48000, CARS.stern.voice); Object.assign(v.p, { rpm: 6000, throttle: 1, skid: 1, speed: 30 }); const o = new Float32Array(48000); v.render(o); const t = performance.now(); v.render(o); expect(performance.now() - t).toBeLessThan(80); });
 });

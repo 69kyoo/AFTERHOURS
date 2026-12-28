@@ -18,7 +18,7 @@ function pad(id: CarId) {
 }
 
 /** What counts as normal for a vehicle: 0-100 km/h range in seconds (null: never gets there), top speed range in km/h. */
-const PACE: Partial<Record<CarId, [[number, number] | null, number, number]>> = { tofu: [[7, 11], 135, 165], tsubame: [[5, 8.5], 165, 195], virgola: [[5, 8], 165, 200], kurier: [[7, 12], 135, 165], hajdu: [null, 80, 105], villam: [null, 40, 48] };
+const PACE: Partial<Record<CarId, [[number, number] | null, number, number]>> = { tofu: [[7, 11], 135, 165], tsubame: [[5, 8.5], 165, 195], virgola: [[5, 8], 165, 200], arany: [[5.5, 9.5], 175, 215], kurier: [[7, 12], 135, 165], hajdu: [null, 80, 105], villam: [null, 40, 48] };
 const DRIFTERS = CAR_IDS.filter((c) => c !== 'hajdu' && c !== 'villam');
 describe('vehicle physics', () => {
   it.each(CAR_IDS)('%s accelerates, tops out and stops', (id) => {
@@ -43,6 +43,9 @@ describe('vehicle physics', () => {
     const a = pad('raijin'); a.run(1.5, () => ({ buttons: BTN.REV })); expect(a.car.s[S.RPM]).toBeGreaterThan(7000); expect(a.car.speed).toBeLessThan(0.5);
     const b = pad('kitsune'); b.run(2, () => ({ buttons: BTN.LAUNCH })); expect(Math.abs(b.car.s[S.RPM] - b.car.t.launchRpm)).toBeLessThan(700); b.run(2, () => ({ throttle: 1 }));
     const c = pad('kitsune'); c.run(2, () => ({ throttle: 1 })); expect(b.car.speed).toBeGreaterThan(c.car.speed * 1.08);
+  });
+  it('the Passat builds real boost while it is revved at a standstill', () => {
+    const a = pad('arany'); let top = 0; a.run(2.5, () => ({ buttons: BTN.REV }), () => { top = Math.max(top, a.car.s[S.BOOST]); }); expect(top).toBeGreaterThan(0.6); expect(a.car.speed).toBeLessThan(0.5);
   });
   it('nitro drains and pushes; purge drains without pushing', () => {
     const a = pad('falke'); a.run(3, () => ({ throttle: 1, buttons: BTN.NITRO })); const b = pad('falke'); b.run(3, () => ({ throttle: 1 }));

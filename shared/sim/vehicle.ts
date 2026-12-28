@@ -138,7 +138,8 @@ export class VehicleSim {
     }
     s[S.GEAR] = gear;
     const load = s[S.THROTTLE] * (s[S.LIMIT] > 0 ? 0.2 : 1);
-    const boostTarget = load * smoothstep(0.28, 0.58, s[S.RPM] / t.redline);
+    // A beast holds its boost on the limiter while it is being revved at a standstill.
+    const boostTarget = (c.voice.beast && neutral && still ? s[S.THROTTLE] : load) * smoothstep(0.28, 0.58, s[S.RPM] / t.redline);
     s[S.BOOST] += (boostTarget - s[S.BOOST]) * Math.min(1, dt * (boostTarget > s[S.BOOST] ? t.spool * 1.6 : 7));
 
     // --- Nitro ---------------------------------------------------------------------------------------------

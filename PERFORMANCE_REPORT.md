@@ -119,3 +119,17 @@ The frame times match within noise. The slowed-CPU run is slightly worse; one ru
 | 16 players, CPU 4x slower, frames per second | 65 | 65 |
 
 Close-up triangles: hatchbacks about 14,000, post van 12,000, bus 18,000, scooter 5,000. All budgets still pass.
+
+## The detailed Passat and its rage
+
+BMW and Passat measured one after the other on the same square, in the public build, two runs of 4 s each. The screen runs at about 170 Hz, so frame times cannot drop below about 6 ms; they only show that no frames were lost.
+
+| | BMW 328i | Passat, calm | Passat, raging |
+| --- | --- | --- | --- |
+| Median / slowest 1% frame, ms | 6.0 / 6.7 | 6.0 to 6.1 / 6.6 to 6.7 | 6.0 / 6.6 to 6.7 |
+| Client CPU, ms | 1.00 to 1.14 | 1.15 to 1.20 | 1.11 to 1.22 |
+| Draw calls | 139 | 139 | 139 |
+| Triangles, mirror included | 178k | 211k | 211k |
+| Particles | 5 to 7 | 7 to 13 | 234 to 257 |
+
+The Passat has about twice the close-up triangles of the other cars: about 32,000 on the turntable, against 12,300 and 6,900 at the two distance levels. With all thirteen vehicles, 16 players take 5.5 ms per synced frame, 1.40 ms per server tick and run at 65 frames per second with a 4x slower CPU. All budgets still pass.
