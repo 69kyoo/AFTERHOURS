@@ -13,7 +13,7 @@ main() {
   runuser -u afterhours -- /opt/node/bin/node -e '
     const { DatabaseSync } = require("node:sqlite"), [src, out] = process.argv.slice(1), db = new DatabaseSync(src);
     db.exec("PRAGMA busy_timeout = 10000"); db.prepare("VACUUM INTO ?").run(out);
-  ' /var/lib/afterhours/afterhours.db "$dir/$(date +%F-%H%M%S).db"
+  ' /var/lib/afterhours/afterhours.db "$dir/$(date +%F-%H%M%S-%N).db"
   ls -1 $dir/*.db | head -n -14 | xargs -r rm --
   echo "Backup done"
 
