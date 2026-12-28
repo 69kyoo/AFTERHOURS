@@ -1,0 +1,43 @@
+# Architecture
+
+```
+shared/   Runs identically in the browser and on the server: car specs, tuning, physics, world layout, wire format, validation
+server/   Colyseus room (authoritative), Express API, SQLite store
+client/   three.js game, Web Audio synthesis, React menus
+tools/    Bots, browser tests, measurement, screenshots
+tests/    Vitest
+```
+
+## Simulation
+
+- `shared/sim/vehicle.ts` is a custom arcade car on a Rapier rigid body: ray-cast suspension, slip-based tyres, drivetrain (RWD, FWD, AWD), gearbox, turbo, nitro, launch control and drift assists. Fixed 60 Hz ticks with two substeps.
+- `shared/build.ts` declares every customisation option once in `FIELDS`. The editor, the server's validation, the 3D model and the physics (`tune`) all read that table, so an option cannot exist in one place only.
+- `shared/world/` generates the city from seeds: roads as splines, terrain, buildings, trees, colliders. Client and server build the same colliders from it.
+
+## Networking
+
+- The server is the authority. Clients send inputs only, as 11-byte packets with a sequence number. The room consumes exactly one input per player per tick, so sending faster does not make a car faster.
+- Snapshots go out at 20 Hz in binary: your own full state plus a compact record for each other player. Players more than 320 m away are sent at 5 Hz.
+- `client/src/net/predictor.ts` runs the same simulation locally, replays unacknowledged inputs when the server disagrees, and blends the visible error away.
+- Other players are drawn 100 ms in the past, interpolated. Their colliders are extrapolated so contact feels right.
+- Smoke, flames, nitro, engine sound and lights are never sent as events. They are derived from each player's state by `game/Actor.ts`, the same code for you and for everyone else.
+- Names, builds and outfits use Colyseus schema state. Builds and outfits are re-sanitised by the server. Drift rep is scored by the server.
+- A dropped connection keeps its seat and resumes. If inputs stop arriving for 0.75 s the server parks the car.
+
+## Accounts
+
+Guests get an account on first visit and can claim it with a name and password. Passwords are hashed with a salt, sessions are random bearer tokens, sign-in and sign-up are rate limited, and browsers from unknown origins cannot read the API.
+
+## Rendering
+
+Plain three.js with React only for menus. React Three Fiber and Drei were considered and left out: the scene is a few hundred objects updated every frame by a simulation, and routing that through React's reconciler adds cost and a second source of truth without removing any code. The driving HUD is plain DOM and two small canvases for the same reason.
+
+- The city is one material and one texture array, merged into chunks of about 96 m with quantised attributes. Light from lamps and signs is baked at load.
+- Visibility: frustum, a horizon occlusion test, a distance limit for small props, and separate handling inside the garage.
+- Trees are instanced meshes near the camera, then one-quad impostors baked from the same meshes. Wind is in the vertex shader.
+- Cars and people have three detail levels. Particles, skid marks and glows are pooled in fixed buffers.
+- Wet ground uses one planar mirror. Post-processing does low-resolution rendering, bloom, colour grading, speed blur and the optional ghosting and CRT.
+
+## Audio
+
+`audio/dsp.ts` synthesises each car per cylinder in an AudioWorklet: firing order, exhaust pipe resonance, intake, mechanical noise, turbo spool, flutter and blow-off, wastegate, limiter, pops, nitro, purge, tyres. The six cars differ in cylinder count, firing pattern, pipes and induction, not in pitch alone. Parts you fit change it. The nearest cars get full voices, and the garage adds reverb.

@@ -1,0 +1,14 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import * as L from '../shared/world/layout.ts';
+import { ROADS, roadDist } from '../shared/world/roads.ts';
+import { groundY } from '../shared/world/terrain.ts';
+import { createWorld } from '../shared/world/collision.ts';
+const count = (a: { kind?: string; style?: string; type?: string }[]) => { const o: Record<string, number> = {}; a.forEach((x) => { const k = (x.kind ?? x.style ?? x.type)!; o[k] = (o[k] ?? 0) + 1; }); return o; };
+console.log('boxes', count(L.boxes), 'buildings', count(L.buildings), 'trees', L.trees.length, 'lamps', count(L.lamps), 'props', count(L.props));
+console.log('roads', ROADS.map((r) => `${r.id}:${r.length | 0}m`).join(' '));
+await RAPIER.init();
+let t = performance.now(); const w = createWorld(1 / 120); console.log('world build ms', performance.now() - t);
+t = performance.now(); for (let i = 0; i < 200; i++) w.step(); console.log('empty step ms', (performance.now() - t) / 200);
+const cast = (x: number, z: number, y = 50) => { const h = w.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), 200, true); return h ? +(y - h.timeOfImpact).toFixed(2) : null; };
+console.log('heights', cast(-300, -300), groundY(-300, -300).toFixed(2), cast(250, -220), groundY(250, -220).toFixed(2), 'bridge', cast(0, 190), 'deck', cast(-200, 130), 'L1', cast(-200, 130, -1), 'L2', cast(-200, 130, -5), 'ramp', cast(-233, 102));
+const bad = L.boxes.filter((b) => ['building', 'container', 'barrier'].includes(b.kind) && roadDist(b.x, b.z) < -0.1).length; console.log('on-road obstacles', bad);

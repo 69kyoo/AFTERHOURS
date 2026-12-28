@@ -1,0 +1,91 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { showBuild, tune } from '@shared/build.ts';
+import { CAR_IDS, type CarId } from '@shared/cars.ts';
+import { BTN, DT, NO_INPUT, type Input } from '@shared/sim/input.ts';
+import { DriftScorer, PlayerSim, STATE_FLOATS, tick } from '@shared/sim/player.ts';
+import { S } from '@shared/sim/vehicle.ts';
+import { createWorld } from '@shared/world/collision.ts';
+import { boxes, buildings, cyls, spawns } from '@shared/world/layout.ts';
+import { roadDist } from '@shared/world/roads.ts';
+
+beforeAll(() => RAPIER.init());
+function pad(id: CarId) {
+  const w = createWorld(DT / 2), sim = new PlayerSim(w, tune(showBuild(id)));
+  w.createCollider(RAPIER.ColliderDesc.cuboid(3000, 1, 3000).setTranslation(0, 99, 0)); w.step(); sim.car.place(0, 100, 0, 0);
+  const run = (s: number, f: (i: number) => Partial<Input>, each?: () => void) => { for (let i = 0; i < s * 60; i++) { tick(w, [{ sim, input: { ...NO_INPUT, ...f(i) } }]); each?.(); } };
+  return { w, sim, car: sim.car, run };
+}
+
+describe('vehicle physics', () => {
+  it.each(CAR_IDS)('%s accelerates, tops out and stops', (id) => {
+    const { car, run } = pad(id); let t100 = 0, t = 0;
+    run(20, () => ({ throttle: 1 }), () => { t += DT; if (!t100 && car.speed > 27.8) t100 = t; });
+    expect(t100).toBeGreaterThan(2.5); expect(t100).toBeLessThan(7); expect(car.speed * 3.6).toBeGreaterThan(195); expect(car.speed * 3.6).toBeLessThan(300);
+    expect(Math.abs(car.driftAngle)).toBeLessThan(0.05); // tracks straight at speed
+    run(8, () => ({ brake: car.forwardSpeed > 0.8 ? 1 : 0 })); expect(car.speed).toBeLessThan(1.5);
+  });
+  it.each(CAR_IDS)('%s holds a handbrake drift and gathers itself up afterwards', (id) => {
+    const { car, run } = pad(id); run(10, () => ({ throttle: car.speed < 22 ? 1 : 0.1 }));
+    run(0.5, () => ({ throttle: 1, steer: 1, buttons: BTN.HANDBRAKE })); let max = 0, drift = 0;
+    run(4, () => { const b = car.driftAngle * 57.3; return { throttle: 1, steer: b < 24 ? 1 : b > 42 ? -1 : 0 }; }, () => { const b = Math.abs(car.driftAngle * 57.3); max = Math.max(max, b); if (b > 12) drift += DT; });
+    expect(max).toBeGreaterThan(24); expect(max).toBeLessThan(75); expect(drift).toBeGreaterThan(id === 'suzume' ? 0.6 : 2.5); // front-drive only slides while provoked
+    run(2, () => ({ throttle: 0.4 })); expect(Math.abs(car.driftAngle * 57.3)).toBeLessThan(6);
+  });
+  it('revs in neutral and holds launch rpm, then launches harder than a normal start', () => {
+    const a = pad('raijin'); a.run(1.5, () => ({ buttons: BTN.REV })); expect(a.car.s[S.RPM]).toBeGreaterThan(7000); expect(a.car.speed).toBeLessThan(0.5);
+    const b = pad('kitsune'); b.run(2, () => ({ buttons: BTN.LAUNCH })); expect(Math.abs(b.car.s[S.RPM] - b.car.t.launchRpm)).toBeLessThan(700); b.run(2, () => ({ throttle: 1 }));
+    const c = pad('kitsune'); c.run(2, () => ({ throttle: 1 })); expect(b.car.speed).toBeGreaterThan(c.car.speed * 1.08);
+  });
+  it('nitro drains and pushes; purge drains without pushing', () => {
+    const a = pad('falke'); a.run(3, () => ({ throttle: 1, buttons: BTN.NITRO })); const b = pad('falke'); b.run(3, () => ({ throttle: 1 }));
+    expect(a.car.speed).toBeGreaterThan(b.car.speed * 1.15); expect(a.car.s[S.NITRO]).toBeLessThan(0.5);
+    const c = pad('falke'); c.run(2, () => ({ buttons: BTN.PURGE })); expect(c.car.s[S.NITRO]).toBeLessThan(0.9); expect(c.car.speed).toBeLessThan(0.5);
+  });
+  it('reverses', () => { const { car, run } = pad('stern'); run(2, () => ({ brake: 1 })); expect(car.s[S.GEAR]).toBe(-1); expect(car.forwardSpeed).toBeLessThan(-3); });
+  it('is deterministic: saving, restoring and replaying gives the identical state', () => {
+    const { w, sim } = pad('boreal'), inp = (i: number): Input => ({ ...NO_INPUT, throttle: 1, steer: Math.sin(i / 20), buttons: i % 90 < 15 ? BTN.HANDBRAKE : 0 });
+    for (let i = 0; i < 300; i++) tick(w, [{ sim, input: inp(i) }]);
+    const a = new Float32Array(STATE_FLOATS), b = new Float32Array(STATE_FLOATS), c = new Float32Array(STATE_FLOATS); sim.save(a);
+    for (let i = 300; i < 330; i++) tick(w, [{ sim, input: inp(i) }]); sim.save(b); sim.load(a);
+    for (let i = 300; i < 330; i++) tick(w, [{ sim, input: inp(i) }]); sim.save(c);
+    for (let i = 0; i < 13; i++) expect(Math.abs(b[i] - c[i])).toBeLessThan(0.002);
+  });
+});
+
+describe('collision', () => {
+  it('does not tunnel through a building at full speed', () => {
+    const w = createWorld(DT / 2), sim = new PlayerSim(w, tune(showBuild('raijin'))); sim.car.place(0, 0, 40, Math.PI); // facing the church
+    sim.car.body.setLinvel({ x: 0, y: 0, z: -75 }, true); for (let i = 0; i < 240; i++) tick(w, [{ sim, input: { ...NO_INPUT, throttle: 1 } }]);
+    expect(sim.car.body.translation().z).toBeGreaterThan(-62); expect(sim.car.body.translation().y).toBeGreaterThan(-0.5);
+  });
+  it('cars push each other', () => {
+    const w = createWorld(DT / 2), a = new PlayerSim(w, tune(showBuild('stern'))), b = new PlayerSim(w, tune(showBuild('suzume'))); a.car.place(30, 0, -20, 0); b.car.place(30, 0, -8, 0);
+    for (let i = 0; i < 150; i++) tick(w, [{ sim: a, input: { ...NO_INPUT, throttle: 1 } }, { sim: b, input: NO_INPUT }]);
+    expect(b.car.body.translation().z).toBeGreaterThan(-6.5);
+  });
+  it('drives down both garage ramps and over the flyover', () => {
+    const w = createWorld(DT / 2), sim = new PlayerSim(w, tune(showBuild('falke'))), c = sim.car;
+    const go = (x: number, y: number, z: number, yaw: number, s: number) => { c.place(x, y, z, yaw); for (let i = 0; i < s * 60; i++) tick(w, [{ sim, input: { ...NO_INPUT, throttle: c.speed < 9 ? 0.6 : 0 } }]); return c.body.translation(); };
+    expect(go(-258, 0, 102.5, Math.PI / 2, 5.4).y).toBeCloseTo(-4.4, 0); expect(go(-152, -4.4, 149.5, -Math.PI / 2, 5.4).y).toBeCloseTo(-8.8, 0);
+    let top = 0; c.place(-215, 0, 190, Math.PI / 2); for (let i = 0; i < 1100; i++) { const t = c.body.translation(); top = Math.max(top, t.y); tick(w, [{ sim, input: { ...NO_INPUT, throttle: c.speed < 14 ? 0.7 : 0 } }]); } expect(top).toBeGreaterThan(6.2);
+  });
+  it('keeps generated obstacles off the roads and spawns clear', () => {
+    for (const b of buildings) expect(roadDist(b.x, b.z)).toBeGreaterThan(1);
+    for (const t of cyls) if (t.kind === 'tree') expect(roadDist(t.x, t.z)).toBeGreaterThan(1.5);
+    for (const s of spawns) expect(boxes.some((b) => b.y > -1 && Math.hypot(b.x - s.x, b.z - s.z) < Math.min(b.hx, b.hz) + 1)).toBe(false);
+  });
+  it('lets a player get out, walk, and only get back in near the car', () => {
+    const w = createWorld(DT / 2), sim = new PlayerSim(w, tune(showBuild('kitsune'))); sim.car.place(30, 0, 0, 0);
+    const go = (n: number, i: Partial<Input>) => { for (let k = 0; k < n; k++) tick(w, [{ sim, input: { ...NO_INPUT, ...i } }]); };
+    go(30, {}); go(1, { buttons: BTN.USE }); expect(sim.onFoot).toBe(true); const x0 = sim.p[1], z0 = sim.p[3]; go(150, { throttle: 1, look: 0 });
+    expect(Math.hypot(sim.p[1] - x0, sim.p[3] - z0)).toBeGreaterThan(3.8); expect(sim.p[2]).toBeCloseTo(0, 0);
+    go(1, { buttons: BTN.USE }); expect(sim.onFoot).toBe(true); go(170, { brake: 1, look: 0 }); go(1, { buttons: BTN.USE }); expect(sim.onFoot).toBe(false);
+  });
+});
+
+it('drift scoring rewards angle and time, banks once, and is lost on a crash', () => {
+  const d = new DriftScorer(), car: any = { driftAngle: 0.6, grounded: 4, speed: 18, forwardSpeed: 15 }; for (let i = 0; i < 300; i++) expect(d.update(car, DT)).toBe(0);
+  expect(d.combo).toBeGreaterThanOrEqual(3); car.driftAngle = 0; let got = 0; for (let i = 0; i < 120; i++) got += d.update(car, DT); expect(got).toBeGreaterThan(500); expect(d.points).toBe(0);
+  car.driftAngle = 0.6; for (let i = 0; i < 100; i++) d.update(car, DT); d.crash(); expect(d.points).toBe(0);
+});

@@ -1,0 +1,90 @@
+import type { EngineVoice } from '@shared/cars.ts';
+
+/** Control values the game sends each frame. The synth interpolates them per sample. */
+export interface VoiceParams {
+  rpm: number; throttle: number; boost: number; limit: number; shift: number; nitro: number; purge: number; skid: number; speed: number; horn: number;
+  /** upgrade levels, 0..3 */ exhaust: number; turbo: number; antilag: number;
+}
+export const REST_PARAMS: VoiceParams = { rpm: 0, throttle: 0, boost: 0, limit: 0, shift: 0, nitro: 0, purge: 0, skid: 0, speed: 0, horn: 0, exhaust: 0, turbo: 0, antilag: 0 };
+const TAU = Math.PI * 2;
+
+/** Quarter-wave pipe: a delay line with an inverting, lossy reflection. This is where the exhaust note gets its body. */
+class Pipe {
+  private buf = new Float32Array(4096); private i = 0; private lp = 0;
+  tick(x: number, len: number, fb: number, damp: number) {
+    const p = this.i - len + 4096, a = p | 0, f = p - a, b = this.buf, d = b[a & 4095] * (1 - f) + b[(a + 1) & 4095] * f;
+    this.lp += (d - this.lp) * damp; const y = x - this.lp * fb; b[this.i] = y; this.i = (this.i + 1) & 4095; return y;
+  }
+}
+/** State variable filter, band and low outputs. */
+class Svf { l = 0; b = 0; tick(x: number, f: number, q: number) { this.l += f * this.b; const h = x - this.l - q * this.b; this.b += f * h; return this.b; } }
+
+/**
+ * One car's complete voice, synthesised from its firing order. Nothing is sampled: each cylinder event is an exhaust
+ * pulse into that bank's header pipe, both banks meet in the tail pipe, and intake, turbo, tyres and gas are layered over.
+ */
+export class CarVoice {
+  p: VoiceParams = { ...REST_PARAMS }; private s: VoiceParams = { ...REST_PARAMS };
+  private phase = 0; private next = 0; private fire: { at: number; bank: number; amp: number }[]; private e1 = [0, 0]; private e2 = [0, 0]; private nz = [0, 0]; private pipes = [new Pipe(), new Pipe(), new Pipe()];
+  private seed: number; private dc = 0; private dcx = 0; private lp1 = 0; private lp2 = 0; private intake = new Svf(); private popEnv = 0; private popLp = 0; private popTone = 0; private hunt = 0; private huntT = 0;
+  private wPh = 0; private wPh2 = 0; private wNoise = new Svf(); private flutT = -1; private flutAmp = 0; private flutPh = 0; private bovSvf = new Svf(); private lastThr = 0; private thud = 0; private thudPh = 0; private gearWhine = 0; private wasShift = 0;
+  private sq = [new Svf(), new Svf()]; private sqPh = [0, 0]; private sqF = 0; private roll = 0; private purgeE = 0; private hiss = 0; private nEnv = 0; private nLp = 0; private hornPh = [0, 0]; private tick = 0; private cool = 0;
+  constructor(readonly sr: number, readonly v: EngineVoice, seed = 1) {
+    this.seed = (seed * 48271) >>> 0 || 1; this.fire = v.firing.map(([deg, bank]) => ({ at: deg / 720, bank, amp: 1 + (this.rand() - 0.5) * 2 * v.uneven })).sort((a, b) => a.at - b.at);
+  }
+  private rand() { let x = this.seed; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; this.seed = x >>> 0; return this.seed / 4294967296; }
+  /** A backfire. The game calls this at the same moment it draws the flame. */
+  pop(a: number) { this.popEnv = Math.max(this.popEnv, a); this.popTone = 0.5 + this.rand() * 0.5; }
+
+  render(out: Float32Array, n = out.length) {
+    const { sr, v, s, p } = this, inv = 1 / sr, k1 = 1 - Math.exp(-1 / (sr * 0.012)), k2 = 1 - Math.exp(-1 / (sr * 0.03)), F = this.fire, N = F.length;
+    // Lift-off with the turbo loaded: compressor surge (flutter) or a blow-off valve, depending on the car.
+    if (v.turbo > 0 && this.lastThr > 0.45 && p.throttle < 0.25 && s.boost > 0.28 && this.cool <= 0) { this.flutT = 0; this.flutAmp = s.boost * v.turbo; this.flutPh = 0; this.cool = 0.35; }
+    this.cool -= n * inv; this.lastThr = p.throttle;
+    if (p.shift > 0 && this.wasShift <= 0) { this.thud = 1; this.thudPh = 0; } this.wasShift = p.shift;
+    const redish = 7500;
+    for (let i = 0; i < n; i++) {
+      s.rpm += (p.rpm - s.rpm) * k1; s.throttle += (p.throttle - s.throttle) * k1; s.boost += (p.boost - s.boost) * k2; s.nitro += (p.nitro - s.nitro) * k2; s.purge += (p.purge - s.purge) * k1; s.skid += (p.skid - s.skid) * k2; s.speed += (p.speed - s.speed) * k2; s.horn += (p.horn - s.horn) * k1;
+      const w = this.rand() * 2 - 1, load = p.shift > 0 ? 0.08 : s.throttle, rn = s.rpm / redish; let y = 0;
+      if (s.rpm > 60) {
+        this.huntT -= inv; if (this.huntT < 0) { this.huntT = 0.08; this.hunt = (this.rand() - 0.5) * 0.03 * Math.max(0, 1.3 - rn * 4); }
+        this.phase += (s.rpm / 120) * (1 + this.hunt) * inv;
+        while (this.next < N ? this.phase >= F[this.next].at : false) { // a cylinder fires
+          const f = F[this.next++], cut = p.limit > 0 && this.rand() < 0.82; let a = cut ? 0.05 : (0.42 + 0.58 * load) * f.amp * (0.93 + this.rand() * 0.14); if (!cut && load < 0.12 && rn > 0.3) a *= 0.55 + this.rand() * 0.9; // uneven overrun burble
+          this.e1[f.bank] += a; this.nz[f.bank] = Math.max(this.nz[f.bank], a); this.tick = 1;
+          if (load < 0.1 && rn > 0.42 && this.rand() < 0.012 + p.exhaust * 0.02) this.pop(0.1 + this.rand() * 0.16 * (1 + p.exhaust * 0.5)); if (p.limit > 0 && this.rand() < 0.07) this.pop(0.2 + this.rand() * 0.25);
+        }
+        if (this.phase >= 1) { this.phase -= 1; this.next = 0; }
+        // Pulse shape: critically damped pair, narrower with revs and with the car's bite.
+        const tau = (0.0024 - v.bite * 0.0009) / (0.55 + rn * 1.5), d = Math.exp(-inv / tau), nd = Math.exp(-inv / (tau * 1.8)), c = 340 + 130 * load; let mixb = 0;
+        for (let b = 0; b < 2; b++) { this.e1[b] *= d; this.e2[b] = this.e2[b] * d + this.e1[b] * (1 - d) * 2.4; this.nz[b] *= nd; const x = this.e2[b] + (this.e1[b] - this.e2[b]) * v.bite * 0.28 + this.nz[b] * w * (0.1 + v.bite * 0.22 * (0.3 + load)); mixb += this.pipes[b].tick(x, (v.pipes[b] * 2 * sr) / c, 0.58, 0.42); }
+        // Backfires go in at the header so the pipe colours them.
+        if (this.popEnv > 0.002) { this.popEnv *= Math.exp(-inv / 0.011); this.popLp += (w * this.popEnv - this.popLp) * (0.25 + this.popTone * 0.5); mixb += this.popLp * 5.2 + this.popEnv * this.popEnv * 1.3; }
+        let t = this.pipes[2].tick(mixb, (v.pipes[2] * 2 * sr) / c, 0.36, 0.3); this.dc = t - this.dcx + 0.9965 * this.dc; this.dcx = t; t = this.dc;
+        const open = Math.min(0.92, (380 + (1 - v.muffle) * 2100 + load * 2300 + rn * 1500 + p.exhaust * 650) * TAU * inv); this.lp1 += (t - this.lp1) * open; this.lp2 += (this.lp1 - this.lp2) * Math.min(0.95, open * 1.7);
+        const drive = 1.5 + load * 0.5 + rn * 0.2; y = Math.tanh(this.lp2 * drive) * (0.42 + 0.26 * load + 0.2 * rn) * (1 + p.exhaust * 0.08);
+        // Intake: throttle opens a resonant airbox excited by the same events.
+        const inF = Math.min(0.9, (260 + s.rpm * 0.085) * TAU * inv), ex = (this.nz[0] + this.nz[1]) * (0.65 + w * 0.8); y += Math.tanh(this.intake.tick(ex, inF, 0.35) * 0.9) * v.intake * load * (0.1 + rn * 0.32);
+        // Valvetrain and gearbox.
+        this.tick *= 0.985; y += w * this.tick * this.tick * v.mech * 0.035 * (0.4 + rn); this.gearWhine = (this.gearWhine + s.speed * 21 * inv) % 1; y += Math.sin(this.gearWhine * TAU) * Math.min(1, s.speed / 30) * 0.006 * (0.4 + load);
+      }
+      if (v.turbo > 0) {
+        const b = s.boost, size = 1 + p.turbo * 0.16, wf = (v.whistleHz / size) * (0.32 + 0.68 * Math.sqrt(Math.max(0, b))); this.wPh = (this.wPh + wf * inv) % 1; this.wPh2 = (this.wPh2 + wf * 0.503 * inv) % 1; const amp = b * b * v.turbo * (0.022 + p.turbo * 0.009);
+        y += (Math.sin(this.wPh * TAU) * 0.8 + Math.sin(this.wPh2 * TAU) * 0.35) * amp + this.wNoise.tick(w, Math.min(0.9, wf * 0.62 * TAU * inv), 0.25) * amp * 0.75;
+        if (b > 0.93 && load > 0.6) y += w * 0.018 * (Math.sin(this.wPh2 * 7) > 0.2 ? 1 : 0.2); // wastegate chatter
+        if (this.flutT >= 0) { const T = this.flutT; this.flutT += inv; const dur = 0.42 + v.flutter * 0.4 + p.turbo * 0.1; if (T > dur) this.flutT = -1; else { const env = this.flutAmp * (1 - T / dur) ** 1.3; this.flutPh += (31 - 19 * (T / dur)) * inv; const ph = this.flutPh % 1, chop = Math.exp(-ph * 5.5); y += this.bovSvf.tick(w, Math.min(0.9, (1500 + 1500 * chop * (1 - T)) * TAU * inv), 0.3) * env * (v.flutter * chop * 0.5 + (1 - v.flutter * 0.75) * 0.24); } }
+      }
+      if (this.thud > 0.001) { this.thud *= Math.exp(-inv / 0.03); this.thudPh += (62 + 60 * this.thud) * inv; y += Math.sin(this.thudPh * TAU) * this.thud * 0.16; }
+      if (s.purge > 0.01) { this.purgeE += (s.purge - this.purgeE) * 0.002; this.hiss = w - this.hiss * 0.6; y += this.hiss * this.purgeE * 0.17; } else this.purgeE *= 0.999;
+      if (s.nitro > 0.01) { this.nEnv += (w - this.nEnv) * 0.09; this.nLp += (this.nEnv - this.nLp) * 0.05; y += (this.nLp * 2.6 + this.nEnv * 0.32) * s.nitro * 0.6; }
+      // Tyres: two stick-slip oscillators for squeal, broadband hiss for the wet road.
+      const spd = Math.min(1, s.speed / 28); this.roll += (w - this.roll) * 0.16; y += this.roll * spd * 0.075;
+      if (s.skid > 0.03) { const k = s.skid; this.sqF += (w - this.sqF) * 0.0009; for (let j = 0; j < 2; j++) { const f0 = (j ? 742 : 588) * (0.82 + spd * 0.32 + this.sqF * 5); this.sqPh[j] = (this.sqPh[j] + f0 * inv) % 1; const sw = this.sqPh[j] * 2 - 1; y += this.sq[j].tick(sw * 0.5 + w * 0.6, Math.min(0.9, f0 * 1.9 * TAU * inv), 0.22) * k * k * 0.052; } y += (w - this.roll) * k * 0.035 * (0.4 + spd); }
+      if (s.horn > 0.01) for (let j = 0; j < 2; j++) { this.hornPh[j] = (this.hornPh[j] + (j ? 494 : 392) * inv) % 1; y += (this.hornPh[j] < 0.4 ? 1 : -0.7) * 0.055 * s.horn; }
+      y *= v.gain; out[i] = y > 1.2 || y < -1.2 ? Math.sign(y) : y - (y * y * y) * 0.12;
+    }
+    if (!Number.isFinite(out[n - 1])) { // never let a filter blow up the mix
+      out.fill(0); this.pipes = [new Pipe(), new Pipe(), new Pipe()]; this.intake = new Svf(); this.wNoise = new Svf(); this.bovSvf = new Svf(); this.sq = [new Svf(), new Svf()]; this.e1 = [0, 0]; this.e2 = [0, 0]; this.nz = [0, 0]; this.dc = this.dcx = this.lp1 = this.lp2 = this.popLp = 0; for (const k of Object.keys(this.s) as (keyof VoiceParams)[]) if (!Number.isFinite(this.s[k])) this.s[k] = 0;
+    }
+  }
+}

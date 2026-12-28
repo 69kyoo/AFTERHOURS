@@ -1,0 +1,56 @@
+# Development status
+
+As of 2026-12-28.
+
+## Implemented
+
+- **Driving**: six cars (RWD, FWD, AWD), handbrake, countersteer, weight transfer, gearbox, turbo, nitro, purge, launch control, drift scoring with combos.
+- **World**: Kossuth tér, stadium loop, Nagyerdő, industrial park, two-level underground garage, flyover, all joined by road. Wet reflections, neon, fog, baked lighting.
+- **Multiplayer**: 16 per street, server-authoritative, prediction and interpolation, street picker, player list, join and leave notes, emotes, reconnection.
+- **Audio**: per-cylinder synthesis for each car, turbo, blow-off, pops with flames, tyres, crashes, city ambience, garage reverb, four original songs.
+- **Customisation**: body, wheels, paint, up to 8 vinyl layers, stance, lights and tuning, all visible or audible at once. Saved builds.
+- **Characters**: body, hair, clothes, shoes, hats, accessories, colours, walking, getting in and out, five emotes.
+- **Interface**: every menu, HUD, radar, name tags, photo mode, key rebinding, settings, performance overlay.
+- **Accounts**: guest, claim, sign in, sign out. Garage, look, builds and rep are stored in SQLite.
+- **Offline**: with no server you can still drive alone, clearly labelled.
+
+## Partially implemented
+
+- **Progression**: rep and levels only. Every car and part is free from the start, and levels unlock nothing.
+- **Gamepad**: drives the car and character. Menus need a mouse or keyboard, and buttons cannot be remapped.
+- **Small screens**: menus fit, but there are no touch controls.
+- **Debrecen**: a loose interpretation, not a survey. Shop names are invented.
+- **Public site**: https://ps2.vendordeb.hu runs the client only, so it is single-player until the game server is hosted somewhere.
+- **Deployment**: `npm start` works in production mode. The `Dockerfile` has never been built, because Docker is not installed here.
+
+## Not implemented
+
+- Password reset (accounts have no email address).
+- Moderation tools: no reporting, blocking or name filter.
+- Running on more than one server process.
+- Car damage, day and night, changing weather, traffic.
+
+## Tested
+
+- `npm test`: 52 tests over physics, build validation, audio levels and differences between cars, API, sync, reconnection, input flooding, origins and performance budgets.
+- `npm run test:browser`, in real Chrome windows on the production build: every screen, four players seeing each other move, smoke, honk, repaint and reconnect (stopped cars agree within 2 cm), sound starting only after a click, saving across reloads, rebinding, accounts, photo mode, the tuning shop and offline driving.
+- `npm run perf`: 16 players in one street, 15 of them bots.
+
+## Not tested
+
+- **How it sounds to a person.** Levels, clipping and differences between cars are measured, but nobody has listened. Expect to want mixing changes.
+- **How it feels to a person.** Handling was tuned with scripted drives.
+- Real internet latency or packet loss. Every test ran on one machine.
+- Low-end or typical mid-range computers. See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
+- Firefox and Safari. A physical gamepad.
+- 16 human players, or sessions lasting hours.
+
+## Known issues
+
+- `npm audit` reports 18 advisories (2 low, 16 moderate) in packages that Colyseus pulls in. The offered fix for some of them is a breaking downgrade of Colyseus, so nothing was changed. Review them before a public launch.
+- The physics engine makes up most of the 2 MB download.
+- Node prints a warning that its built-in SQLite is experimental.
+
+## Placeholders
+
+None. All art and audio is generated and original. The font is Barlow Condensed (SIL Open Font License).

@@ -1,0 +1,93 @@
+# Performance report
+
+Measured 2026-12-28 with `npm run perf`: production build, 1920 × 1080, Chrome, NVIDIA GeForce RTX 2060, Windows 11, Node 24. Client, server and bots all ran on this one machine.
+
+**This is one fairly capable desktop. No low-end or typical mid-range computer has been measured.** The only hint is a run with Chrome slowing the CPU 4 times, below.
+
+## Method
+
+Frame time is the median of 64 frames, each followed by a 1-pixel read that forces the GPU to finish, so the display's refresh rate cannot hide the cost. Configurations are interleaved and rotated. An earlier version timed them one after another and made the full-quality setting look slowest only because it ran first; those numbers were thrown away. Differences below about 0.3 ms are noise.
+
+## A full street
+
+One browser at high quality, then with 15 bots that connect over real sockets and drift constantly.
+
+| | alone | full | full, CPU 4x slower |
+| --- | --- | --- | --- |
+| Frames per second (display limit 170) | 170 | 170 | 67 |
+| 99th percentile frame, ms | 6.6 | 6.6 | 23 |
+| Frame with forced GPU sync, ms | 4 | 5.3 | 15 |
+| Client CPU per frame, ms | 1.21 | 2.1 | 13.05 |
+| Client physics per frame, ms | 0.09 | 0.1 | 0.56 |
+| Draw calls | 124 | 257 | 253 |
+| Triangles | 125,764 | 176,724 | 165,564 |
+| Particles | 5 | 1,333 | 1,366 |
+| Engine voices | 1 | 7 | 7 |
+| Download, KB/s | 3.3 | 16.4 | 9.8 |
+| JS heap, MB | 66 | 63 | 75 |
+| Server tick, ms (budget 16.7) | 0.26 | 1.41 | 1.32 |
+
+## What each optimisation does
+
+"high" has everything on. Each other column switches one thing off; "none of the three" switches off occlusion, impostors and the detail distance together.
+
+Frame time, ms:
+
+| View | none of the three | no occlusion | no tree impostors | no detail distance | high |
+| --- | --- | --- | --- | --- | --- |
+| Kossuth tér | 3.2 | 2.9 | 3.1 | 3 | 3 |
+| City street | 3.5 | 2.9 | 3 | 3 | 2.8 |
+| Stadium loop | 3.1 | 3 | 3 | 3.1 | 2.9 |
+| Nagyerdő | 3.7 | 3 | 3.1 | 3.8 | 3.1 |
+
+Draw calls:
+
+| View | none of the three | no occlusion | no tree impostors | no detail distance | high |
+| --- | --- | --- | --- | --- | --- |
+| Kossuth tér | 187 | 141 | 139 | 163 | 133 |
+| City street | 239 | 139 | 125 | 139 | 119 |
+| Stadium loop | 139 | 115 | 115 | 135 | 113 |
+| Nagyerdő | 397 | 121 | 123 | 375 | 121 |
+
+Triangles:
+
+| View | none of the three | no occlusion | no tree impostors | no detail distance | high |
+| --- | --- | --- | --- | --- | --- |
+| Kossuth tér | 275,824 | 173,900 | 254,984 | 183,436 | 169,220 |
+| City street | 242,540 | 117,548 | 222,468 | 118,040 | 111,820 |
+| Stadium loop | 298,016 | 128,188 | 292,720 | 131,772 | 127,332 |
+| Nagyerdő | 374,180 | 157,988 | 298,952 | 232,604 | 157,988 |
+
+What this says:
+
+- Together the three cut draw calls by up to two thirds and triangles by up to 60% (Nagyerdő). On this GPU that is worth roughly 0 to 0.8 ms a frame.
+- Tree impostors save the most triangles, 34 to 56%. On this GPU the time saved is within noise.
+- The detail distance matters in the forest and little elsewhere.
+- **Horizon occlusion alone shows no measurable time saving here.** It removes 0 to 20 draw calls per view. It stays because it is cheap and should help weaker CPUs, but that is unproven.
+
+## Quality levels
+
+Frame time, ms:
+
+| View | high | mirror off | medium | low |
+| --- | --- | --- | --- | --- |
+| Kossuth tér | 3 | 2.4 | 2.3 | 1.4 |
+| City street | 2.8 | 2.5 | 2.4 | 1.5 |
+| Stadium loop | 2.9 | 2.4 | 2.4 | 1.4 |
+| Nagyerdő | 3.1 | 2.6 | 2.3 | 1.3 |
+
+The wet-road mirror is the largest single cost, about 0.4 to 0.7 ms, because it draws the scene twice. Low turns it off and keeps baked light and streak reflections. That is the only visible feature dropped for speed, and Settings can force it on.
+
+"Auto" times the showroom at start-up, picks a level, then lowers the resolution in steps if frames average over 19.5 ms while driving.
+
+## Also in place, not measured separately
+
+Merged city chunks with one material, quantised vertices, baked lighting, three detail levels for cars and people, pooled particles and skid marks, a limit on full engine voices, physics kept out of React, and engine libraries split into their own cached files.
+
+## Loading
+
+The title screen appears after 2.4 s from a local server. The download is about 2 MB compressed, of which 1.7 MB is the Rapier physics engine. On a slow connection that will dominate.
+
+## Budgets that fail the build check
+
+`npm run perf`: 200 draw calls and 260,000 triangles in every fixed view, 8 ms client CPU, 16.7 ms synced frame and 8 ms server tick with 16 players. `npm test`: 6 ms to simulate 16 cars, and a full snapshot under 1,400 bytes.
