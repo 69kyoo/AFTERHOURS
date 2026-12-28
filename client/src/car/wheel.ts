@@ -37,4 +37,6 @@ export function buildWheel(s: WheelSpec, lod: 0 | 1 | 2): THREE.BufferGeometry {
   if (lod === 0) { g.col = [0.75, 0.76, 0.8, 1]; N(5, (a) => { const y = Math.cos(a + 0.6) * 0.041, z = Math.sin(a + 0.6) * 0.041; g.tube([hubX, y, z], [hubX + 0.02, y, z], 0.006, 0.005, 5); }); }
   return g.build(35);
 }
+/** Red four-pot caliper for a rim of radius 1, hugging the disc. */
+export function buildCaliper() { const g = new Geo(), n = 6, P = (i: number, r: number, x: number): [number, number, number] => { const a = -0.42 + (i / n) * 0.84; return [x, Math.sin(a) * r, Math.cos(a) * r]; }; g.color('#c4161f', 0.9); for (const [r0, x0, r1, x1] of [[0.5, 0.03, 0.8, 0.03], [0.8, 0.03, 0.8, -0.03], [0.5, -0.03, 0.5, 0.03]]) g.grid(n, 1, (i, j) => P(i, j ? r1 : r0, j ? x1 : x0)); for (const i of [0, n]) g.quad(P(i, 0.5, 0.03), P(i, 0.8, 0.03), P(i, 0.8, -0.03), P(i, 0.5, -0.03)); return g.build(40); }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

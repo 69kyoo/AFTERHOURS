@@ -7,7 +7,7 @@ import { litMaterial, LightRig } from '../render/lit.ts';
 import type { Glows } from '../render/glow.ts';
 import { buildBody, steeringWheel, type BodyDims } from './body.ts';
 import { paintSkin, type Skin } from './skin.ts';
-import { buildWheel } from './wheel.ts';
+import { buildCaliper, buildWheel } from './wheel.ts';
 
 /** What the renderer needs to know about a car this frame, whether it is ours or somebody else's. */
 export interface CarFrame { steer: number; rpm: number; speed: number; flags: number; comp: ArrayLike<number>; omega: ArrayLike<number>; dt: number; wet?: boolean; backfire?: number }
@@ -19,7 +19,7 @@ const decal = (frag: string, additive: boolean) => new THREE.ShaderMaterial({
 });
 const SHADOW = decal('float d = length(max(abs(p)-vec2(0.45,0.7),0.0)/vec2(0.55,0.3)); gl_FragColor = vec4(0.0,0.0,0.012, 0.8*smoothstep(1.0,0.0,d)*uK);', false);
 const wheelGeo = new Map<string, { g: THREE.BufferGeometry; n: number }>();
-let steerGeo: THREE.BufferGeometry | null = null;
+let steerGeo: THREE.BufferGeometry | null = null, caliperGeo: THREE.BufferGeometry | null = null;
 
 export class CarView {
   group = new THREE.Group(); chassis = new THREE.Group(); dims!: BodyDims; build!: VehicleBuild; rig = new LightRig();
@@ -30,7 +30,9 @@ export class CarView {
   private bodies = new Map<number, ReturnType<typeof buildBody>>(); private bodyKey = ''; private plate = ''; private wheelMat: THREE.ShaderMaterial | null = null;
   private glowCol = new THREE.Color(); private headCol = new THREE.Color(); private brakeK = 0;
 
-  constructor(build: VehicleBuild, plate: string) {
+  private calipers: THREE.Mesh[] = [];
+  /** `res` 2 paints a sharper skin, used for the car you look at most: your own. */
+  constructor(build: VehicleBuild, plate: string, private res: 1 | 2 = 1) {
     this.lampMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, uniforms: { uM: { value: null }, uH: { value: new THREE.Color() }, uT: { value: 0.5 } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }', fragmentShader: 'varying vec2 v; uniform sampler2D uM; uniform vec3 uH; uniform float uT; void main(){ vec3 m = texture2D(uM, v).rgb; gl_FragColor = vec4(uH*m.r + vec3(1.0,0.05,0.07)*m.g*uT, 1.0); }' });
     this.shadow = new THREE.Mesh(quad, SHADOW); this.shadow.renderOrder = 1; this.shadow.position.y = 0.035;
     this.glow = new THREE.Mesh(quad, decal('float d = length(p); float ring = smoothstep(1.0,0.35,d); gl_FragColor = vec4(uC*uK*ring*ring, 1.0);', true)); this.glow.renderOrder = 2; this.glow.position.y = 0.04;
@@ -44,12 +46,12 @@ export class CarView {
     const key = [b.car, v.frontBumper, v.rearBumper, v.skirts, v.widebody, v.spoiler, v.hood, v.roof, v.mirrors, v.exhaust, v.twoTone === 2, v.susp >= 2].join();
     const rebody = key !== this.bodyKey, reskin = rebody || plate !== this.plate || !old || JSON.stringify([old.vinyls, v2(old)]) !== JSON.stringify([b.vinyls, v2(b)]);
     this.bodyKey = key; this.plate = plate;
-    if (reskin) { this.skin?.map.dispose(); this.skin?.mask.dispose(); this.skin = paintSkin(b, plate); }
+    if (reskin) { this.skin?.map.dispose(); this.skin?.mask.dispose(); this.skin = paintSkin(b, plate, this.res); }
     if (rebody) { for (const x of this.bodies.values()) { x.shell.dispose(); x.glass.dispose(); x.lights.dispose(); x.interior?.dispose(); } this.bodies.clear(); }
     if (reskin || rebody || !old) this.mount();
     const gl = [0.95, 0.9, 0.16, 0.95][v.finish], met = [0, 0.55, 0, 0.35][v.finish], pearl = v.finish === 3 ? new THREE.Color(v.pearl) : new THREE.Color(0);
     const u = (this.shell.material as THREE.ShaderMaterial).uniforms; u.uGloss.value = gl; u.uMetal.value = met; u.uPearl.value = pearl;
-    if (this.interior) (this.interior.material as THREE.ShaderMaterial).uniforms.uGlow.value = 0.05; this.mountWheels();
+    if (this.interior) (this.interior.material as THREE.ShaderMaterial).uniforms.uGlow.value = 0.3; this.mountWheels();
     this.glowCol.set(v.glowColor); this.headCol.set(v.headColor); (this.glow.material as THREE.ShaderMaterial).uniforms.uC.value = this.glowCol; (this.beam.material as THREE.ShaderMaterial).uniforms.uC.value = this.headCol; this.glow.visible = v.underglow;
     const s = this.spec; this.shadow.scale.set(s.width * 1.5, 1, s.length * 1.18); this.glow.scale.set(s.width * 2.5, 1, s.length * 1.5); this.beam.scale.set(7.5, 1, 15); this.beam.position.set(0, 0.045, this.dims.z1 + 7.3); this.beam.rotation.y = Math.PI;
     const hy = (v.heightF + v.heightR) / 2; this.chassis.position.y = hy; this.chassis.rotation.x = -(v.heightF - v.heightR) / s.wheelbase;
@@ -75,6 +77,7 @@ export class CarView {
       let e = wheelGeo.get(k); if (!e) wheelGeo.set(k, (e = { g: buildWheel(spec, this.lod), n: 0 })); e.n++;
       if (this.wheels[i]) this.wheels[i].geometry = e.g; else { const m = new THREE.Mesh(e.g, this.wheelMat); m.rotation.order = 'ZYX'; this.wheels[i] = m; this.group.add(m); }
       if (prev) release(prev);
+      if (!this.calipers[i]) { const m = new THREE.Mesh((caliperGeo ??= buildCaliper()), this.wheelMat); m.rotation.order = 'ZYX'; this.calipers[i] = m; this.group.add(m); }
     }
   }
   setLod(l: 0 | 1 | 2) { if (l === this.lod) return; const keys = this.wheelKeys; this.lod = l; this.mount(); keys.forEach(release); this.mountWheels(); const b = this.build; this.build = b; this.refreshUniforms(); }
@@ -89,6 +92,8 @@ export class CarView {
       const x = s.width / 2 - width / 2 - 0.012 + (front ? v.offsetF : v.offsetR) + [0, 0.02, 0.045][v.widebody];
       w.position.set(sd * x, s.wheelRadius + clamp(f.comp[i], -0.1, 0.1) - Math.abs(Math.sin(cam)) * width * 0.25, ((front ? 1 : -1) * s.wheelbase) / 2);
       this.spin[i] = (this.spin[i] + f.omega[i] * f.dt) % 6.28318; w.rotation.set(sd > 0 ? this.spin[i] : -this.spin[i], (front ? f.steer : 0) + (sd > 0 ? 0 : Math.PI), -cam * sd);
+      // Calipers follow the hub but do not spin.
+      const c = this.calipers[i]; c.visible = this.lod === 0; if (c.visible) { c.position.copy(w.position); c.rotation.set(front === sd > 0 ? Math.PI : 0, w.rotation.y, w.rotation.z); const ri = Math.min(s.wheelRadius - 0.038, ((front ? v.sizeF : v.sizeR) * 0.0254) / 2 + 0.018), dp = 0.012 + (front ? v.dishF : v.dishR) * Math.min(0.135, width * 0.55); c.scale.set(1, ri, ri); c.translateX(width / 2 - dp - 0.066); }
     }
     if (this.steering) this.steering.rotation.z = f.steer * -4.2;
     const on = this.headOn && !(fl & FLAG.LIGHTS), brake = (fl & (FLAG.BRAKE | FLAG.HAND)) !== 0; this.brakeK += ((brake ? 1 : 0) - this.brakeK) * Math.min(1, f.dt * 18);

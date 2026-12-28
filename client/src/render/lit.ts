@@ -83,6 +83,8 @@ export function litMaterial(rig: LightRig, o: LitOptions = {}) {
         float bar = pow(max(0.0, sin(phi * 4.0 + p.x * 0.21 + p.z * 0.17)), mix(30.0, 6.0, rough));
         c += vec3(1.0,0.58,0.24) * bar * smoothstep(0.03, 0.16, up) * smoothstep(0.75, 0.22, up) * mix(2.2, 0.7, rough);
         c += vec3(0.5,0.4,0.9) * smoothstep(0.03, 0.0, abs(up - 0.02)) * 0.35;
+        // Underground, ceiling tubes run the length of the garage and draw long highlights over the bodywork.
+        if(p.y < -1.0 && up > 0.0){ vec2 q = r.xz / max(up, 0.12) * 2.3 + p.xz; float w = mix(0.05, 0.3, rough), s = abs(fract(q.x / 2.6 + 0.25) - 0.5) * 2.6; c += vec3(0.86,0.95,1.0) * smoothstep(w + 0.26, w, s) * smoothstep(0.08, 0.4, up) * (0.75 + 0.25 * step(0.12, fract(q.y / 3.1))) * mix(1.35, 0.45, rough); }
         return c;
       }
       void main(){
@@ -101,7 +103,7 @@ export function litMaterial(rig: LightRig, o: LitOptions = {}) {
           vec3 L = uLP[i].xyz - vW; float d2 = dot(L, L); L *= inversesqrt(d2);
           vec3 lc = uLC[i] * (26.0 / (d2 + 22.0));
           dif += lc * max((dot(N, L) + 0.25) / 1.25, 0.0) * 1.15;
-          spec += lc * pow(max(dot(N, normalize(L + V)), 0.0), mix(12.0, 130.0, g)) * g * 2.2;
+          spec += lc * pow(max(dot(N, normalize(L + V)), 0.0), mix(12.0, 130.0, g)) * g * 1.9; spec += lc * pow(max(dot(N, normalize(L + V)), 0.0), 700.0) * step(0.8, g) * 4.0; // tight clear-coat glint
         }
         float fr = pow(clamp(1.0 - ndv, 0.0, 1.0), 4.0);
         vec3 f0 = mix(vec3(0.07), base * 0.75 + 0.05, uMetal);

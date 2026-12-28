@@ -50,7 +50,7 @@ All keys can be changed in Settings, Controls.
 | Key | Action | Key | Action |
 | --- | --- | --- | --- |
 | W / S | Accelerate / brake, reverse | E | Get in or out |
-| A / D | Steer | C | Camera: chase, close, hood, cockpit, cinematic |
+| A / D | Steer | C | Camera: chase, close, hood, cockpit, cinematic. In the garage: next angle. In a crash: skip |
 | Space | Handbrake | V | Tuning shop, when parked at one |
 | Left Shift | Nitro | 1 to 5 | Emotes, on foot |
 | G (hold, release) | Launch control | Tab | Players |
@@ -66,7 +66,7 @@ On foot, use the same keys to walk, Shift to run, and the mouse to look. Gamepad
 | Command | What it does |
 | --- | --- |
 | `npm test` | Physics, tuning, audio, server, networking and performance-budget tests |
-| `npm run test:browser` | Builds, then drives real Chrome or Edge windows through every screen, four-player multiplayer, saving, accounts and offline play |
+| `npm run test:browser` | Builds, then drives real Chrome or Edge windows through every screen, four-player multiplayer, saving, accounts, offline play, the garage cameras and crash cinematics |
 | `npm run perf` | Measures the production build, including a 16-player room. See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) |
 | `npx tsx tools/bots.ts <roomId> 15` | Fills a street with drifting bots |
 

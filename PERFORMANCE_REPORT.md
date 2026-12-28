@@ -91,3 +91,18 @@ The title screen appears after 2.4 s from a local server. The download is about 
 ## Budgets that fail the build check
 
 `npm run perf`: 200 draw calls and 260,000 triangles in every fixed view, 8 ms client CPU, 16.7 ms synced frame and 8 ms server tick with 16 players. `npm test`: 6 ms to simulate 16 cars, and a full snapshot under 1,400 bytes.
+
+## Remodelled cars: before and after
+
+The previous version and the one with detailed cars, crash cinematics and garage cameras, measured one after the other on the same machine.
+
+| | before | after |
+| --- | --- | --- |
+| Your car close up, triangles | about 7,300 to 8,500 | about 13,300 to 16,000 |
+| Four fixed views, high quality, ms | 3.2 / 3.1 / 2.8 / 3.2 | 3.1 / 2.9 / 3.0 / 2.9 |
+| Same views, draw calls | 133 / 119 / 113 / 121 | 141 / 127 / 121 / 125 |
+| Same views, triangles | 169k / 112k / 127k / 158k | 180k / 123k / 138k / 169k |
+| 16 players, synced frame, ms | 5.7 | 5.4 |
+| 16 players, CPU 4x slower, frames per second | 69 | 65 |
+
+The frame times match within noise. The slowed-CPU run is slightly worse; one run each cannot say whether that is real. All budgets still pass.

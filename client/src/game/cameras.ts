@@ -39,6 +39,27 @@ export class CameraRig {
   }
 }
 
+/**
+ * Big impacts get filmed from outside: a low, close shot of the car hitting, then a wider one from the other side as it settles.
+ * Runs on real time while the world is slowed, so the camera keeps gliding through the frozen glass and sparks.
+ */
+export class CrashCam {
+  /** Seconds left; 0 when idle. */ t = 0; private dur = 0; private shot = -1; private at = V(); private yaw = 0; private side = 1; private a = V(); private b = V(); slow = true;
+  get on() { return this.t > 0; }
+  /** 1 at normal speed. Dips just after the hit and eases back out, like a replay. */
+  get rate() { if (!this.on || !this.slow) return 1; const e = this.dur - this.t; return e < 0.07 ? 1 : e < 0.2 ? lerp(1, 0.13, (e - 0.07) / 0.13) : this.t > 0.75 ? 0.13 : lerp(1, 0.13, this.t / 0.75); }
+  /** `dx, dz` is the way the car was travelling. Without slow motion (online) the scene is shorter. */
+  start(p: THREE.Vector3, dx: number, dz: number, slow: boolean) { this.slow = slow; this.t = this.dur = slow ? 3 : 1.5; this.shot = -1; this.at.copy(p); this.yaw = Math.atan2(dx, dz); }
+  stop() { this.t = 0; }
+  update(cam: THREE.PerspectiveCamera, dt: number, p: THREE.Vector3, probe: Probe, floor: number, shake: number) {
+    this.t = Math.max(0, this.t - dt); const e = 1 - this.t / this.dur, n = e < 0.52 ? 0 : 1, k = n ? (e - 0.52) / 0.48 : e / 0.52; this.at.lerp(p, 1 - Math.exp(-dt * 7)); const f = n ? 0.3 : 1.35 - k * 0.45, look = this.a.set(this.at.x + Math.sin(this.yaw) * f, this.at.y + (n ? 0.65 : 0.55), this.at.z + Math.cos(this.yaw) * f); // the first shot is about the corner that hit
+    const dirAt = (s: number, q: number) => { const y = this.yaw + s * (n ? 2.35 - q * 0.35 : 1.45 + q * 0.45), pit = n ? 0.3 : 0.07; return this.b.set(Math.sin(y) * Math.cos(pit), Math.sin(pit), Math.cos(y) * Math.cos(pit)); };
+    // A cut picks whichever side of the car has room for the camera.
+    const len = n ? 7.2 - k * 1.2 : 4.4 - k * 0.7; if (n !== this.shot) { this.shot = n; const l = probe(look, dirAt(1, 0.5), len), q = probe(look, dirAt(-1, 0.5), len), pref = n ? -this.side : this.side; this.side = Math.abs(l - q) < 0.4 ? pref : l > q ? 1 : -1; }
+    const d = dirAt(this.side, k), room = Math.max(1.9, probe(look, d, len + 0.3) - 0.3); cam.position.copy(look).addScaledVector(d, Math.min(len, room)); cam.position.y = Math.max(cam.position.y, floor + 0.28); const sk = Math.exp(-e * this.dur * 3) * shake * 0.09, T = e * 60; cam.position.x += Math.sin(T * 5.1) * sk; cam.position.y += Math.sin(T * 6.7) * sk; cam.up.set(0, 1, 0); cam.lookAt(look); cam.rotateZ(this.side * (n ? -0.05 : 0.13 - k * 0.05)); cam.fov = n ? 40 : 46 - k * 6; cam.updateProjectionMatrix();
+  }
+}
+
 /** Free orbit used by menus and photo mode. Every menu page has its own framing; the player can drag and zoom from there. */
 export class OrbitCam {
   private yaw = 0.6; private pitch = 0.12; private dist = 7; private at = V(); private goal = { yaw: 0.6, pitch: 0.12, dist: 7, x: 0, y: 0.7, z: 0, fov: 40, shift: 0 }; private shift = 0; private fov = 40; spin = 0;

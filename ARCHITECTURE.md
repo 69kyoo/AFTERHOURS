@@ -34,6 +34,9 @@ Plain three.js with React only for menus. React Three Fiber and Drei were consid
 
 - The city is one material and one texture array, merged into chunks of about 96 m with quantised attributes. Light from lamps and signs is baked at load.
 - Visibility: frustum, a horizon occlusion test, a distance limit for small props, and separate handling inside the garage.
+- Cars are original and generated in code (`car/body.ts`), because body kits, wide arches, vinyls and paint all depend on knowing the shape. `car/shapes.ts` holds the lamp, grille and intake outlines, used by both the mesh (recesses, domed lenses) and the painter (`car/skin.ts`). Your own car gets a 2048 px skin, others 1024.
+- Crash cinematics: `Game.watchCrash` compares speed with the last 8 ticks and starts `CrashCam` above a 9 m/s loss. Offline the frame time fed to the simulation is scaled down for slow motion. Online the server owns time, so only the camera changes.
+- Garage camera angles, and which part goes to which angle, are data in `game/views.ts`.
 - Trees are instanced meshes near the camera, then one-quad impostors baked from the same meshes. Wind is in the vertex shader.
 - Cars and people have three detail levels. Particles, skid marks and glows are pooled in fixed buffers.
 - Wet ground uses one planar mirror. Post-processing does low-resolution rendering, bloom, colour grading, speed blur and the optional ghosting and CRT.

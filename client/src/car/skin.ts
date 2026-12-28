@@ -3,7 +3,7 @@ import type { VehicleBuild, Vinyl } from '@shared/build.ts';
 import { CARS } from '@shared/cars.ts';
 import { lerp, rng } from '@shared/math.ts';
 import { ATLAS, REGION, SIDE_H, SWATCH } from './body.ts';
-import { SHAPES } from './shapes.ts';
+import { LAMPS, MOUTH, SHAPES } from './shapes.ts';
 
 type C = CanvasRenderingContext2D;
 
@@ -33,11 +33,13 @@ export function drawVinyl(c: C, d: Vinyl) {
 }
 
 export interface Skin { map: THREE.CanvasTexture; mask: THREE.CanvasTexture }
-const tmpA = canvas(1024, 256);
+const sideCv = new Map<number, HTMLCanvasElement>();
+/** Lets the painter work in 1024 px atlas units whatever the real texture size is. */
+const scaled = (cv: HTMLCanvasElement, k: number) => { const c = cv.getContext('2d')!; if (k !== 1 && !(c as any).k) { const st = c.setTransform.bind(c) as (...a: number[]) => void; (c as any).k = k; (c as any).setTransform = (a: number, b: number, d: number, e: number, f: number, g: number) => st(a * k, b * k, d * k, e * k, f * k, g * k); } c.setTransform(1, 0, 0, 1, 0, 0); return c; };
 
 /** Paints bodywork: colour, shut lines, lamps, grille, vents, plates and vinyls: the PS2 way, detail lives in the texture. */
-export function paintSkin(b: VehicleBuild, plate: string): Skin {
-  const cv = canvas(ATLAS, ATLAS), c = cv.getContext('2d')!, mk = canvas(1024, 256), m = mk.getContext('2d')!;
+export function paintSkin(b: VehicleBuild, plate: string, res = 1): Skin {
+  const cv = canvas(ATLAS * res, ATLAS * res), c = scaled(cv, res), mk = canvas(1024 * res, 256 * res), m = scaled(mk, res); let tmpA = sideCv.get(res)!; if (!tmpA) sideCv.set(res, (tmpA = canvas(1024 * res, 256 * res)));
   const sh = SHAPES[b.car], spec = CARS[b.car], v = b.v, wb = spec.wheelbase, zf = wb / 2 + sh.ohF, zr = -wb / 2 - sh.ohR, L = zf - zr, w = spec.width / 2, R = spec.wheelRadius, Ra = R + 0.055;
   const base = v.paint, line = 'rgba(8,6,16,0.78)';
   c.fillStyle = base; c.fillRect(0, 0, ATLAS, ATLAS);
@@ -49,7 +51,7 @@ export function paintSkin(b: VehicleBuild, plate: string): Skin {
   // --- Sides -------------------------------------------------------------------------------------------------
   const belt = (z: number) => (z > sh.cowlZ ? lerp(sh.cowlY, sh.hoodF, (z - sh.cowlZ) / (zf - sh.cowlZ)) : z > sh.deckZ ? lerp(sh.cowlY, sh.deckY, (sh.cowlZ - z) / (sh.cowlZ - sh.deckZ)) : lerp(sh.deckY, sh.tailY, (sh.deckZ - z) / (sh.deckZ - zr))) - 0.03;
   for (const left of [true, false]) {
-    const r = left ? REGION.left : REGION.right, a = tmpA.getContext('2d')!; a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; a.globalCompositeOperation = 'source-over'; a.fillStyle = base; a.fillRect(0, 0, 1024, 256);
+    const r = left ? REGION.left : REGION.right, a = scaled(tmpA, res); a.globalAlpha = 1; a.globalCompositeOperation = 'source-over'; a.fillStyle = base; a.fillRect(0, 0, 1024, 256);
     // Work in metres: X = distance behind the nose, Y = height (up).
     const kx = 1024 / L, ky = 256 / SIDE_H, M = () => (left ? a.setTransform(kx, 0, 0, -ky, 0, 256) : a.setTransform(-kx, 0, 0, -ky, 1024, 256)); M();
     const X = (z: number) => zf - z, wheelF = X(wb / 2), wheelR = X(-wb / 2);
@@ -74,7 +76,7 @@ export function paintSkin(b: VehicleBuild, plate: string): Skin {
     a.fillStyle = '#c9d2e6'; if (sh.lamp !== 'classic') { a.beginPath(); a.moveTo(0, sh.hoodF - 0.05); a.lineTo(0.26, sh.hoodF - 0.05); a.lineTo(0.2, sh.hoodF - 0.17); a.lineTo(0, sh.hoodF - 0.17); a.fill(); a.fillStyle = '#ff9a2e'; a.fillRect(0.2, sh.hoodF - 0.16, 0.05, 0.1); }
     a.fillStyle = v.taillights === 3 ? '#2a0a10' : '#a01226'; a.fillRect(L - 0.17, sh.tailY - 0.22, 0.17, 0.15);
     if (v.neon) { a.fillStyle = v.neonColor; a.fillRect(wheelF + Ra + 0.1, 0.205, wheelR - wheelF - Ra * 2 - 0.2, 0.016); }
-    c.drawImage(tmpA, r[0], r[1]);
+    c.drawImage(tmpA, r[0], r[1], 1024, 256);
   }
 
   // --- Top: hood, roof, deck -------------------------------------------------------------------------------------
@@ -104,26 +106,18 @@ export function paintSkin(b: VehicleBuild, plate: string): Skin {
   const smoked = v.headlights === 1, lens = smoked ? '#23242c' : '#b9c4da';
   const housing = (pts: [number, number][], s: number) => { for (const k of [c, m]) { k.beginPath(); pts.forEach((p, i) => (i ? k.lineTo(s * p[0], p[1]) : k.moveTo(s * p[0], p[1]))); k.closePath(); } };
   const bulb = (x: number, y: number, r: number, s: number, i = 1) => { const g = c.createRadialGradient(s * x, y, 0, s * x, y, r); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#dfe6f4'); g.addColorStop(0.8, '#7c869e'); g.addColorStop(1, '#2c303c'); c.fillStyle = g; c.beginPath(); c.ellipse(s * x, y, r, r, 0, 0, 7); c.fill(); const h = m.createRadialGradient(s * x, y, 0, s * x, y, r * 1.5); h.addColorStop(0, `rgba(255,0,0,${i})`); h.addColorStop(0.55, `rgba(255,0,0,${i * 0.75})`); h.addColorStop(1, 'rgba(255,0,0,0)'); m.fillStyle = h; m.beginPath(); m.arc(s * x, y, r * 1.5, 0, 7); m.fill(); if (v.headlights === 2) { m.strokeStyle = 'rgb(255,0,0)'; m.lineWidth = 0.012; m.beginPath(); m.arc(s * x, y, r * 1.02, 0, 7); m.stroke(); } };
-  const lampShapes: Record<string, [[number, number][], [number, number, number][]]> = {
-    rect: [[[0.42, top - 0.155], [0.86, top - 0.15], [0.86, top - 0.01], [0.4, top - 0.02]], [[0.72, top - 0.085, 0.062], [0.53, top - 0.088, 0.055]]],
-    twin: [[[0.33, top - 0.16], [0.83, top - 0.15], [0.83, top - 0.02], [0.33, top - 0.02]], [[0.69, top - 0.088, 0.063], [0.47, top - 0.088, 0.063]]],
-    slant: [[[0.4, top - 0.11], [0.84, top - 0.15], [0.84, top - 0.0], [0.46, top - 0.02]], [[0.7, top - 0.08, 0.058], [0.55, top - 0.07, 0.042]]],
-    slim: [[[0.36, top - 0.1], [0.82, top - 0.125], [0.82, top - 0.01], [0.4, top - 0.018]], [[0.69, top - 0.065, 0.05], [0.52, top - 0.06, 0.042]]],
-    bug: [[[0.44, top - 0.12], [0.58, top - 0.18], [0.84, top - 0.15], [0.84, top - 0.01], [0.56, top + 0.0], [0.44, top - 0.05]], [[0.7, top - 0.09, 0.07], [0.54, top - 0.09, 0.048]]],
-    classic: [[[0.44, top - 0.19], [0.88, top - 0.19], [0.88, top - 0.015], [0.44, top - 0.015]], [[0.68, top - 0.1, 0.078], [0.52, top - 0.1, 0.055]]],
-  };
-  const [hp, bulbs] = lampShapes[sh.lamp];
+  const up = <T extends number[]>(p: T) => p.map((q, i) => (i === 1 ? q + top : q)) as T, hp = LAMPS[sh.lamp].poly.map(up), bulbs = LAMPS[sh.lamp].bulbs.map(up);
   both((s) => { housing(hp, s); c.fillStyle = '#0a0b10'; c.fill(); m.fillStyle = `rgba(255,0,0,${smoked ? 0.06 : 0.2})`; m.fill(); c.save(); c.clip(); c.fillStyle = lens; c.globalAlpha = 0.5; c.fillRect(-1, 0, 2, 1); c.globalAlpha = 1; for (const [x, y, r] of bulbs) bulb(x, y, r, s, smoked ? 0.8 : 1); if (sh.lamp !== 'classic') { c.fillStyle = '#ff9422'; c.fillRect(s > 0 ? 0.795 : -0.86, top - 0.16, 0.065, 0.16); } c.restore(); housing(hp, s); c.strokeStyle = 'rgba(5,4,10,0.9)'; c.lineWidth = 0.012; c.stroke();
     if (v.headlights === 3) { c.fillStyle = base; c.beginPath(); c.moveTo(s * hp[0][0] * 0.98, top + 0.02); c.lineTo(s * 0.88, top + 0.02); c.lineTo(s * 0.88, top - 0.05); c.lineTo(s * hp[0][0] * 0.98, top - 0.075); c.fill(); m.fillStyle = '#000'; m.fillRect(s > 0 ? 0 : -1, top - 0.055, 1, 0.12); } });
   // Grilles
-  if (sh.grille === 'slot') { mesh(-0.36, top - 0.13, 0.72, 0.085); c.fillStyle = '#b3122a'; rr(c, -0.045, top - 0.12, 0.09, 0.06); c.fill(); }
+  if (sh.grille === 'slot') { mesh(-0.36, top - 0.13, 0.72, 0.085); }
   if (sh.grille === 'nostril') { mesh(-0.29, top - 0.125, 0.58, 0.085, 0.01); c.fillStyle = base; c.fillRect(-0.035, top - 0.13, 0.07, 0.095); c.strokeStyle = '#8d909c'; c.lineWidth = 0.009; for (const y of [0.105, 0.075, 0.05]) { c.beginPath(); c.moveTo(-0.285, top - y); c.lineTo(-0.045, top - y); c.moveTo(0.045, top - y); c.lineTo(0.285, top - y); c.stroke(); } }
-  if (sh.grille === 'thin') { mesh(-0.4, top - 0.09, 0.8, 0.055); c.fillStyle = '#c22436'; rr(c, -0.04, top - 0.088, 0.08, 0.05); c.fill(); }
+  if (sh.grille === 'thin') { mesh(-0.4, top - 0.09, 0.8, 0.055); }
   if (sh.grille === 'mesh') { mesh(-0.4, top - 0.135, 0.8, 0.11, 0.05); c.fillStyle = '#c9ccd4'; c.fillRect(-0.38, top - 0.086, 0.76, 0.014); }
-  if (sh.grille === 'chrome') { c.fillStyle = '#d4d7e0'; rr(c, -0.42, top - 0.2, 0.84, 0.2, 0.02); c.fill(); mesh(-0.395, top - 0.18, 0.79, 0.16, 0.01); c.fillStyle = '#8d909c'; for (let i = 0; i < 4; i++) c.fillRect(-0.395, top - 0.16 + i * 0.04, 0.79, 0.009); c.strokeStyle = '#d4d7e0'; c.lineWidth = 0.012; c.beginPath(); c.arc(0, top - 0.1, 0.075, 0, 7); c.stroke(); }
+  if (sh.grille === 'chrome') { c.fillStyle = '#d4d7e0'; rr(c, -0.42, top - 0.2, 0.84, 0.2, 0.02); c.fill(); mesh(-0.395, top - 0.18, 0.79, 0.16, 0.01); c.fillStyle = '#8d909c'; for (let i = 0; i < 4; i++) c.fillRect(-0.395, top - 0.16 + i * 0.04, 0.79, 0.009); c.fillStyle = '#d4d7e0'; c.fillRect(-0.008, top - 0.18, 0.016, 0.16); }
   c.strokeStyle = line; c.lineWidth = 0.012; c.beginPath(); c.moveTo(-w, top - 0.2); c.lineTo(w, top - 0.2); c.stroke();
   // Bumper by kit: wide mouth with an intercooler behind mesh
-  const k = v.frontBumper, mouthY = [0.27, 0.23, 0.2, 0.2][k], mouthH = [0.12, 0.2, 0.25, 0.24][k], mouthW = [0.9, 1.06, 1.12, 0.98][k];
+  const k = v.frontBumper, mouthY = MOUTH.y[k], mouthH = MOUTH.h[k], mouthW = MOUTH.w[k];
   c.fillStyle = '#030306'; c.beginPath(); c.moveTo(-mouthW / 2 + 0.05, mouthY); c.lineTo(mouthW / 2 - 0.05, mouthY); c.lineTo(mouthW / 2, mouthY + mouthH); c.lineTo(-mouthW / 2, mouthY + mouthH); c.fill(); if (k >= 1) { c.save(); c.clip(); c.fillStyle = '#5d626e'; c.fillRect(-0.4, mouthY + 0.035, 0.8, mouthH - 0.075); c.fillStyle = '#23252d'; for (let i = 0; i < 9; i++) c.fillRect(-0.4, mouthY + 0.04 + i * 0.022, 0.8, 0.008); c.restore(); c.globalAlpha = 0.55; mesh(-mouthW / 2 + 0.03, mouthY + 0.005, mouthW - 0.06, mouthH - 0.01); c.globalAlpha = 1; }
   c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 0.01; c.beginPath(); c.moveTo(-mouthW / 2, mouthY - 0.008); c.lineTo(mouthW / 2, mouthY - 0.008); c.stroke();
   both((s) => { if (k >= 2) { c.fillStyle = '#030306'; c.beginPath(); c.moveTo(s * 0.63, mouthY + 0.02); c.lineTo(s * 0.84, mouthY + 0.03); c.lineTo(s * 0.86, mouthY + 0.17); c.lineTo(s * 0.65, mouthY + 0.2); c.fill(); c.strokeStyle = 'rgba(120,120,150,0.3)'; c.lineWidth = 0.008; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(s * 0.65, mouthY + 0.06 + i * 0.045); c.lineTo(s * 0.84, mouthY + 0.06 + i * 0.045); c.stroke(); } } else { c.fillStyle = '#0a0a10'; c.beginPath(); c.arc(s * 0.7, 0.34, 0.06, 0, 7); c.fill(); bulb(0.7, 0.34, 0.042, s, 0.35); } c.fillStyle = '#ff8a1e'; c.fillRect(s > 0 ? 0.6 : -0.74, top - 0.27, 0.14, 0.035); });
