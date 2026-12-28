@@ -1,7 +1,7 @@
 import type { CarId } from '@shared/cars.ts';
 type Pt = [number, number];
 /** Ids whose body comes from the car generator in body.ts. Vans, the bus and the scooter have builders of their own. */
-export type ShapeId = Exclude<CarId, 'kurier' | 'hajdu' | 'villam'>;
+export type ShapeId = Exclude<CarId, 'kurier' | 'bardi' | 'gls' | 'hajdu' | 'villam'>;
 /** Silhouette parameters in metres. z is measured from the middle of the wheelbase, forward positive. */
 export interface Shape {
   ohF: number; ohR: number; hoodF: number; cowlY: number; deckY: number; tailY: number; roofY: number;

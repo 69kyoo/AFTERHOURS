@@ -4,10 +4,10 @@ import { CAR_IDS, CARS } from '@shared/cars.ts';
 import { sanitizeCharacter } from '@shared/character.ts';
 
 describe('vehicle configuration', () => {
-  it('has thirteen vehicles that genuinely differ', () => {
-    expect(CAR_IDS).toHaveLength(13);
+  it('has fifteen vehicles that genuinely differ', () => {
+    expect(CAR_IDS).toHaveLength(15);
     for (const k of ['mass', 'torque', 'redline', 'steerMax', 'gripF', 'springHz', 'wheelbase'] as const) expect(new Set(CAR_IDS.map((c) => CARS[c][k])).size, k).toBeGreaterThanOrEqual(8);
-    expect(new Set(CAR_IDS.map((c) => JSON.stringify(CARS[c].voice))).size).toBe(13); expect(new Set(CAR_IDS.map((c) => CARS[c].name)).size).toBe(13); for (const c of CAR_IDS) expect(CARS[c].name.length, c).toBeLessThanOrEqual(20);
+    expect(new Set(CAR_IDS.map((c) => JSON.stringify(CARS[c].voice))).size).toBe(15); expect(new Set(CAR_IDS.map((c) => CARS[c].name)).size).toBe(15); for (const c of CAR_IDS) expect(CARS[c].name.length, c).toBeLessThanOrEqual(20);
     expect(new Set(CAR_IDS.map((c) => CARS[c].drive))).toEqual(new Set(['AWD', 'RWD', 'FWD']));
   });
   it('clamps hostile builds into range', () => {

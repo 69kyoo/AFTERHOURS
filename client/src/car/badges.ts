@@ -8,7 +8,7 @@ import type { C } from './skin.ts';
  */
 type Mark = 'nissan' | 'bmw' | 'honda' | 'subaru' | 'mercedes' | 'suzuki' | 'fiat' | 'vw' | 'volvo';
 /** Emblem, lettering on the tail (left, right), and where things sit: height and radius at the front and the back. */
-interface Badge { mark: Mark; left: string; right: string; front?: [number, number]; rear: [number, number]; text: number; ink?: string; font?: string; tint?: string; /** Centre of the lettering as a share of the half width. */ tx?: number }
+interface Badge { mark: Mark; left: string; right: string; front?: [number, number]; rear: [number, number]; text: number; ink?: string; font?: string; tint?: string; /** Centre of the lettering as a share of the half width. */ tx?: number; /** Sideways shift of the tail emblem, for doors that split in the middle. */ rearX?: number }
 export const BADGES: Partial<Record<CarId, Badge>> = {
   raijin: { mark: 'nissan', left: 'SKYLINE', right: 'GT-R', front: [0.66, 0.046], rear: [0.88, 0.04], text: 0.925 },
   falke: { mark: 'bmw', left: '', right: '328i', front: [0.708, 0.036], rear: [0.88, 0.04], text: 0.83, tx: 0.31 },
@@ -21,6 +21,8 @@ export const BADGES: Partial<Record<CarId, Badge>> = {
   virgola: { mark: 'fiat', left: 'PUNTO', right: 'GT', front: [0.595, 0.048], rear: [0.88, 0.042], text: 0.86 },
   arany: { mark: 'vw', left: 'PASSAT', right: '1.9 PDTDI', front: [0.622, 0.066], rear: [0.936, 0.044], text: 0.925, tx: 0.42, font: '700' },
   kurier: { mark: 'vw', left: 'Transporter', right: 'TDI', front: [0.83, 0.105], rear: [1.0, 0.07], text: 1.0, font: '700' },
+  bardi: { mark: 'vw', left: 'Caddy', right: 'TDI', front: [0.735, 0.082], rear: [1.02, 0.055], text: 0.99, font: '700' },
+  gls: { mark: 'mercedes', left: 'SPRINTER', right: '316 CDI', front: [0.905, 0.12], rear: [1.2, 0.07], rearX: 0.2, text: 1.2, font: '600' },
   hajdu: { mark: 'volvo', left: 'VOLVO', right: 'CIVIS 12', front: [0.645, 0.085], rear: [1.44, 0.06], text: 1.25, ink: '#3a3e48' },
 };
 const SILVER = '#dde1ea';
@@ -35,22 +37,22 @@ function mark(c: C, m: Mark, bg: string, tint = SILVER) {
   else if (m === 'bmw') { disc(0.98, SILVER); disc(0.93, '#0c0c12'); for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#1f7ad1'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 0.58, (i * Math.PI) / 2, ((i + 1) * Math.PI) / 2); c.fill(); } ring(0.6, 0.06); for (const [s, a] of [['B', -0.75], ['M', 0], ['W', 0.75]] as const) { c.save(); c.rotate(a); c.translate(0, -0.76); word(s, 0.36, '#fff', 0.02); c.restore(); } }
   else if (m === 'honda') { c.fillStyle = tint; c.beginPath(); c.roundRect(-0.88, -0.74, 1.76, 1.48, 0.26); c.fill(); c.strokeStyle = SILVER; c.lineWidth = 0.1; c.stroke(); for (const s of [1, -1]) poly(SILVER, s * 0.62, -0.58, s * 0.34, -0.58, s * 0.24, -0.1, s * 0.24, 0.12, s * 0.3, 0.58, s * 0.56, 0.58); c.fillStyle = SILVER; c.fillRect(-0.27, -0.12, 0.54, 0.26); }
   else if (m === 'subaru') { c.fillStyle = '#143a9c'; c.beginPath(); c.ellipse(0, 0, 0.98, 0.62, 0, 0, 7); c.fill(); c.strokeStyle = SILVER; c.lineWidth = 0.09; c.stroke(); for (const [x, y, r] of [[-0.5, -0.1, 0.27], [-0.02, -0.3, 0.14], [0.36, -0.22, 0.14], [0.62, 0.04, 0.14], [0.26, 0.2, 0.14], [-0.1, 0.24, 0.14]]) poly('#fff', x, y - r, x + r * 0.24, y - r * 0.24, x + r, y, x + r * 0.24, y + r * 0.24, x, y + r, x - r * 0.24, y + r * 0.24, x - r, y, x - r * 0.24, y - r * 0.24); }
-  else if (m === 'mercedes') { ring(0.88, 0.13); for (let i = 0; i < 3; i++) { c.save(); c.rotate((i * Math.PI * 2) / 3); poly(SILVER, 0, -0.9, 0.13, -0.075, -0.13, -0.075); poly('#8f95a4', 0, -0.9, 0.13, -0.075, 0, 0); c.restore(); } }
+  else if (m === 'mercedes') { ring(0.88, 0.13, tint); for (let i = 0; i < 3; i++) { c.save(); c.rotate((i * Math.PI * 2) / 3); poly(tint, 0, -0.9, 0.13, -0.075, -0.13, -0.075); poly('#8f95a4', 0, -0.9, 0.13, -0.075, 0, 0); c.restore(); } }
   else if (m === 'suzuki') poly(SILVER, 0.72, -0.5, 0.02, -0.95, -0.86, -0.3, 0.2, 0.38, -0.1, 0.56, -0.62, 0.2, -0.86, 0.38, -0.02, 0.95, 0.86, 0.3, -0.2, -0.38, 0.1, -0.56, 0.52, -0.3);
   else if (m === 'fiat') for (let i = 0; i < 5; i++) { const x = -0.78 + i * 0.36; poly(SILVER, x, 0.5, x + 0.2, 0.5, x + 0.42, -0.5, x + 0.22, -0.5); }
-  else if (m === 'vw') { ring(0.88, 0.15); line(0.17, SILVER, -0.4, -0.78, 0, 0.08, 0.4, -0.78); line(0.17, SILVER, -0.78, -0.36, -0.36, 0.72, 0, -0.02, 0.36, 0.72, 0.78, -0.36); }
+  else if (m === 'vw') { ring(0.88, 0.15, tint); line(0.17, tint, -0.4, -0.78, 0, 0.08, 0.4, -0.78); line(0.17, tint, -0.78, -0.36, -0.36, 0.72, 0, -0.02, 0.36, 0.72, 0.78, -0.36); }
   else { line(0.26, SILVER, -1.35, 1.0, 1.35, -1.0); disc(0.7, bg); ring(0.6, 0.2); line(0.18, SILVER, 0.42, -0.42, 0.9, -0.9); line(0.18, SILVER, 0.52, -0.92, 0.92, -0.92, 0.92, -0.52); c.fillStyle = '#1c3f95'; c.fillRect(-0.78, -0.2, 1.56, 0.4); word('VOLVO', 0.42, '#fff', 0.03); }
 }
 const X0 = 704, Y0 = 960, A = 1024;
 /** Fills the badge corner: emblem on black for the grille, emblem on paint for the tail, two lines of lettering. */
 export function paintBadges(c: C, car: CarId, paint: string, front = '#08080c', cut = false) {
   const b = BADGES[car]; if (!b) return; const lum = parseInt(paint.slice(1, 3), 16) * 0.3 + parseInt(paint.slice(3, 5), 16) * 0.59 + parseInt(paint.slice(5, 7), 16) * 0.11, light = lum > 150; c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
-  for (const [i, bg] of [front, paint].entries()) { c.save(); c.beginPath(); c.rect(X0 + i * 64, Y0, 64, 64); c.clip(); c.fillStyle = bg; c.fillRect(X0 + i * 64, Y0, 64, 64); c.setTransform(30, 0, 0, 30, X0 + i * 64 + 32, Y0 + 32); mark(c, b.mark, bg, b.tint); c.restore(); }
+  for (const [i, bg] of [front, paint].entries()) { c.save(); c.beginPath(); c.rect(X0 + i * 64, Y0, 64, 64); c.clip(); c.fillStyle = bg; c.fillRect(X0 + i * 64, Y0, 64, 64); c.setTransform(30, 0, 0, 30, X0 + i * 64 + 32, Y0 + 32); mark(c, b.mark, bg, b.tint ?? (i && lum > 200 && (b.mark === 'vw' || b.mark === 'mercedes') ? '#6b717d' : undefined)); /* silver would vanish on white */ c.restore(); }
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = paint; if (cut) c.clearRect(X0 + 128, Y0, 192, 64); else c.fillRect(X0 + 128, Y0, 192, 64); c.font = `${b.font ?? 'italic 800'} 29px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'center'; for (const [i, s] of [b.left, b.right].entries()) { const y = Y0 + 16 + i * 32; c.fillStyle = light ? 'rgba(255,255,255,0.5)' : 'rgba(5,5,12,0.65)'; c.fillText(s, X0 + 225, y + 2.5, 184); c.fillStyle = b.ink ?? (light ? '#2b2e36' : SILVER); c.fillText(s, X0 + 224, y + 1, 184); } c.restore();
 }
 /** Sticks the badges on. `on` gives a point on the nose or tail at some height above the panel. */
 export function addBadges(g: Geo, car: CarId, w: number, on: (front: boolean, x: number, y: number, off: number) => V3, debadged = false) {
   const b = BADGES[car]; if (!b) return; g.color('#ffffff', 0.85); const u = (px: number, py: number): [number, number] => [px / A, 1 - py / A];
-  for (const front of [true, false]) { const at = front ? (debadged ? undefined : b.front) : b.rear; if (!at) continue; const [y, r] = at, d = front ? 1 : -1, cx = X0 + (front ? 32 : 96); g.grid(16, 2, (i, j) => { const a = (i / 16) * 6.2832, k = [0, 0.94, 1][j], x = Math.cos(a) * k, q = Math.sin(a) * k, p = on(front, d * x * r, y + q * r, 0.014 - (j === 2 ? 0.012 : 0)); return [...p, ...u(cx + x * 30, Y0 + 32 - q * 30)]; }, !front); }
+  for (const front of [true, false]) { const at = front ? (debadged ? undefined : b.front) : b.rear; if (!at) continue; const [y, r] = at, d = front ? 1 : -1, cx = X0 + (front ? 32 : 96); g.grid(16, 2, (i, j) => { const a = (i / 16) * 6.2832, k = [0, 0.94, 1][j], x = Math.cos(a) * k, q = Math.sin(a) * k, p = on(front, d * x * r + (front ? 0 : b.rearX ?? 0), y + q * r, 0.014 - (j === 2 ? 0.012 : 0)); return [...p, ...u(cx + x * 30, Y0 + 32 - q * 30)]; }, !front); }
   const h = 0.036, W = h * 5.2; for (const [i, s] of [b.left, b.right].entries()) if (s) { const x0 = (i ? -1 : 1) * w * (b.tx ?? 0.52); g.grid(8, 1, (p, q) => { const f = p / 8; return [...on(false, x0 + W * (1 - 2 * f), b.text + (q ? h : -h), 0.004), ...u(X0 + 129 + f * 190, Y0 + i * 32 + (q ? 1 : 31))]; }, false); }
 }

@@ -18,7 +18,7 @@ function pad(id: CarId) {
 }
 
 /** What counts as normal for a vehicle: 0-100 km/h range in seconds (null: never gets there), top speed range in km/h. */
-const PACE: Partial<Record<CarId, [[number, number] | null, number, number]>> = { tofu: [[7, 11], 135, 165], tsubame: [[5, 8.5], 165, 195], virgola: [[5, 8], 165, 200], arany: [[5.5, 9.5], 175, 215], kurier: [[7, 12], 135, 165], hajdu: [null, 80, 105], villam: [null, 40, 48] };
+const PACE: Partial<Record<CarId, [[number, number] | null, number, number]>> = { tofu: [[7, 11], 135, 165], tsubame: [[5, 8.5], 165, 195], virgola: [[5, 8], 165, 200], arany: [[5.5, 9.5], 175, 215], kurier: [[7, 12], 135, 165], bardi: [[7, 12], 140, 175], gls: [[7.5, 13], 125, 165], hajdu: [null, 80, 105], villam: [null, 40, 48] };
 const DRIFTERS = CAR_IDS.filter((c) => c !== 'hajdu' && c !== 'villam');
 describe('vehicle physics', () => {
   it.each(CAR_IDS)('%s accelerates, tops out and stops', (id) => {
@@ -35,8 +35,8 @@ describe('vehicle physics', () => {
     expect(max).toBeGreaterThan(24); expect(max).toBeLessThan(75); expect(drift).toBeGreaterThan(CARS[id].drive === 'FWD' ? 0.6 : 2.5); // front-drive only slides while provoked
     run(2, () => ({ throttle: 0.4 })); expect(Math.abs(car.driftAngle * 57.3)).toBeLessThan(6);
   });
-  it('the bus stays on its wheels in a full-lock turn, and the scooter stays upright and hops', () => {
-    for (const id of ['hajdu', 'villam'] as const) { const { car, run } = pad(id); run(6, () => ({ throttle: 1 })); let up = 1; run(4, () => ({ throttle: 0.6, steer: 1 }), () => { const q = car.body.rotation(); up = Math.min(up, 1 - 2 * (q.x * q.x + q.z * q.z)); }); expect(up, id).toBeGreaterThan(0.7); }
+  it('the bus and the vans stay on their wheels in a full-lock turn, and the scooter stays upright and hops', () => {
+    for (const id of ['hajdu', 'villam', 'gls', 'bardi'] as const) { const { car, run } = pad(id); run(6, () => ({ throttle: 1 })); let up = 1; run(4, () => ({ throttle: 0.6, steer: 1 }), () => { const q = car.body.rotation(); up = Math.min(up, 1 - 2 * (q.x * q.x + q.z * q.z)); }); expect(up, id).toBeGreaterThan(0.7); }
     const { car, run } = pad('villam'); run(4, () => ({ throttle: 1 })); const y0 = car.body.translation().y; let top = 0; run(1, (i) => ({ throttle: 1, buttons: i < 6 ? BTN.REV : 0 }), () => { top = Math.max(top, car.body.translation().y - y0); }); expect(top).toBeGreaterThan(0.1); expect(top).toBeLessThan(1.2);
   });
   it('revs in neutral and holds launch rpm, then launches harder than a normal start', () => {

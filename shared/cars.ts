@@ -1,5 +1,5 @@
 /** The vehicles, modelled on real ones (see README: unofficial, not affiliated with any maker). Ids are internal and stored in profiles, so they stay as they are: driving character, drivetrain and engine voice. Body shape lives in the client. */
-export const CAR_IDS = ['raijin', 'falke', 'suzume', 'kitsune', 'boreal', 'stern', 'tofu', 'tsubame', 'virgola', 'arany', 'kurier', 'hajdu', 'villam'] as const;
+export const CAR_IDS = ['raijin', 'falke', 'suzume', 'kitsune', 'boreal', 'stern', 'tofu', 'tsubame', 'virgola', 'arany', 'kurier', 'bardi', 'gls', 'hajdu', 'villam'] as const;
 export type CarId = (typeof CAR_IDS)[number];
 
 /** Parameters for the engine synthesiser. Every car has its own firing order, pipework and turbo. */
@@ -137,6 +137,22 @@ export const CARS: Record<CarId, CarSpec> = {
     steerMax: 0.7, steerRate: 4.6, gripF: 1.08, gripR: 0.95, slideR: 0.76, springHz: 1.7, damping: 0.42, brake: 1.0, drag: 0.72, wheelI: 2.2,
     voice: { label: 'I5 turbodiesel', firing: even(5), pipes: [0.9, 0.9, 2.4], bite: 0.6, muffle: 0.62, intake: 0.2, mech: 0.7, uneven: 0.08, turbo: 0.55, whistleHz: 8300, flutter: 0.1, gain: 0.95, diesel: 0.9, horn: [349, 440] },
   },
+  bardi: {
+    id: 'bardi', kind: 'van', name: 'VW CADDY BÁRDI AUTÓ', maker: 'Volkswagen', blurb: 'Bárdi Autó delivery van on plain steel wheels. The brake pads in the back were due an hour ago.',
+    drive: 'FWD', frontSplit: 1, mass: 1490, length: 4.406, width: 1.794, height: 1.82, wheelbase: 2.681, track: 1.54, wheelRadius: 0.317, frontBias: 0.59,
+    idle: 820, redline: 4800, torque: 262, curve: [0.38, 0.62, 0.94, 1, 1, 0.94, 0.84, 0.66],
+    gears: [3.78, 2.12, 1.36, 0.97, 0.77], final: 3.65, turboGain: 0.24, spool: 1.7,
+    steerMax: 0.7, steerRate: 5.1, gripF: 1.1, gripR: 0.95, slideR: 0.75, springHz: 1.85, damping: 0.44, brake: 1.04, drag: 0.49, wheelI: 1.5,
+    voice: { label: 'I4 1.6 TDI diesel', firing: even(4), pipes: [0.55, 0.5, 1.85], bite: 0.5, muffle: 0.66, intake: 0.34, mech: 0.62, uneven: 0.05, turbo: 0.65, whistleHz: 7400, flutter: 0.2, gain: 0.88, diesel: 0.6, horn: [392, 523] },
+  },
+  gls: {
+    id: 'gls', kind: 'van', name: 'MB SPRINTER GLS', maker: 'Mercedes-Benz', blurb: 'GLS courier van, tall, long and rear-wheel drive. Ninety parcels to go and the shift ends at five.',
+    drive: 'RWD', frontSplit: 0, mass: 2380, length: 5.86, width: 1.99, height: 2.56, wheelbase: 3.665, track: 1.7, wheelRadius: 0.352, frontBias: 0.53,
+    idle: 740, redline: 4400, torque: 420, curve: [0.46, 0.76, 1, 1, 0.99, 0.9, 0.78, 0.6],
+    gears: [4.1, 2.3, 1.48, 1.02, 0.78], final: 3.7, turboGain: 0.3, spool: 1.2,
+    steerMax: 0.76, steerRate: 4.4, gripF: 1.07, gripR: 0.93, slideR: 0.77, springHz: 1.6, damping: 0.44, brake: 0.98, drag: 0.86, wheelI: 2.6,
+    voice: { label: 'I4 2.1 CDI diesel', firing: even(4), pipes: [1.05, 0.95, 2.95], bite: 0.66, muffle: 0.54, intake: 0.16, mech: 0.78, uneven: 0.18, turbo: 0.45, whistleHz: 6300, flutter: 0, gain: 0.95, diesel: 1, horn: [330, 415] },
+  },
   hajdu: {
     id: 'hajdu', kind: 'bus', name: 'VOLVO ALFA CÍVIS 12', maker: 'Volvo / Alfa Busz', blurb: 'Twelve metres of DKV low-floor city bus in blue and white. Yes, it drifts. No, it does not stop.',
     drive: 'RWD', frontSplit: 0, mass: 10800, length: 12, width: 2.55, height: 3.05, wheelbase: 5.9, track: 2.12, wheelRadius: 0.48, frontBias: 0.4,
@@ -157,5 +173,5 @@ export const CARS: Record<CarId, CarSpec> = {
 
 /** Where the driver gets out, in vehicle space: left is +x, forward is +z. Buses use the front door, on the kerb side. */
 export function doorOf(s: CarSpec): { x: number; z: number } {
-  return s.kind === 'bus' ? { x: -(s.width / 2 + 0.55), z: s.wheelbase / 2 + 1.75 } : s.kind === 'van' ? { x: s.width / 2 + 0.6, z: 0.95 } : s.kind === 'scooter' ? { x: 0.5, z: -0.1 } : { x: s.width / 2 + 0.65, z: 0 };
+  return s.kind === 'bus' ? { x: -(s.width / 2 + 0.55), z: s.wheelbase / 2 + 1.75 } : s.kind === 'van' ? { x: s.width / 2 + 0.6, z: s.wheelbase / 2 - 0.55 } : s.kind === 'scooter' ? { x: 0.5, z: -0.1 } : { x: s.width / 2 + 0.65, z: 0 };
 }

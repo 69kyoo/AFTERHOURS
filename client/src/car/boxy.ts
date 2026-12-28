@@ -3,7 +3,9 @@ import { CARS, type CarSpec } from '@shared/cars.ts';
 import { clamp, lerp, smoothstep } from '@shared/math.ts';
 import { Geo, type V3 } from '../render/geo.ts';
 import { addBadges } from './badges.ts';
+import { caddyShape } from './caddy.ts';
 import { ATLAS, SWATCH, type BodyDims, type buildBody } from './body.ts';
+import { sprinterShape } from './sprinter.ts';
 
 /** Skin atlas for tall vehicles: the roof needs little, the nose and tail need a lot. */
 export const BOX_REGION = { left: [0, 0, 1024, 256], right: [0, 256, 1024, 256], top: [0, 512, 1024, 64], front: [0, 576, 512, 384], rear: [512, 576, 512, 384] } as const;
@@ -17,9 +19,14 @@ export interface Boxy {
   nose: (y: number) => number; tail: (y: number) => number;
   left: Rect[]; right: Rect[]; front: Rect[]; rear: Rect[]; /** Windscreen as part of the roof line: z range and half width share. */ screen?: [number, number, number];
   headPoly: Pt[]; bulbs: [number, number, number][]; tailPoly: Pt[]; doors: Pt[];
+  /** Vans: mirror (z, y), front handle (z, y), sliding door handle (z), rubbing strip and door rail (y, z, length), rear handle height, how far the cab sits from the Transporter's (x, y, z), bulkhead (y, height). */
+  cab?: { mirror: Pt; handle: Pt; slide: number; strip: V3; rail: V3; rear: number; shift: V3; bulk: Pt; beacon: boolean };
+  /** Company sign on the bonnet or above the screen: z range and half width on the van, and where the painter keeps it on the unused upper part of the nose sheet (y, width, height). */
+  sign?: { z0: number; z1: number; half: number; y: number; w: number; h: number };
 }
 export function boxy(s: CarSpec): Boxy {
   const wb = s.wheelbase, w = s.width / 2, H = s.height, R = s.wheelRadius;
+  if (s.id === 'bardi') return caddyShape(s); if (s.id === 'gls') return sprinterShape(s);
   if (s.kind === 'van') {
     const zf = wb / 2 + 0.92, zr = -wb / 2 - 0.97;
     return {
@@ -28,6 +35,7 @@ export function boxy(s: CarSpec): Boxy {
       nose: (y) => (y < 0.34 ? -0.05 : y < 0.68 ? 0 : -0.03 - 0.07 * smoothstep(0.7, 1.02, y)), tail: (y) => (y < 0.6 ? 0 : -0.045 - 0.07 * smoothstep(1.05, 1.9, y)),
       left: [[0.42, 1.8, 1.15, 1.68]], right: [[0.42, 1.8, 1.15, 1.68]], front: [], rear: [], screen: [zf - 1.5, zf - 0.66, 0.92],
       headPoly: [[0.46, 0.74], [0.86, 0.73], [0.87, 0.99], [0.56, 0.92]], bulbs: [[0.73, 0.85, 0.076], [0.585, 0.825, 0.05]], tailPoly: [[0.79, 0.63], [0.9, 0.63], [0.89, 1.16], [0.8, 1.16]], doors: [],
+      cab: { mirror: [1.62, 1.2], handle: [0.62, 0.98], slide: 0.14, strip: [0.72, -0.35, 3.7], rail: [1.04, -1.25, 2.1], rear: 0.835, shift: [0, 0, 0], bulk: [1.22, 1.3], beacon: true },
     };
   }
   const zf = 5.65, zr = -6.35, doors: Pt[] = [[4.08, 5.32], [-0.45, 0.85], [-5.3, -4.05]], gap = 0.09, win = (a: number, b: number, n: number): Rect[] => Array.from({ length: n }, (_, i): Rect => [a + ((b - a) * i) / n + gap / 2, a + ((b - a) * (i + 1)) / n - gap / 2, 1.32, 2.48]);
@@ -57,7 +65,7 @@ export function buildBoxy(b: VehicleBuild, lod: 0 | 1 | 2): ReturnType<typeof bu
   // --- Where the mesh lines go -----------------------------------------------------------------------------------
   const merge = (must: number[], soft: number[], gap: number) => { const l = [...new Set(must)]; for (const q of soft) if (!l.some((o) => Math.abs(o - q) < gap)) l.push(q); return l.sort((p, q) => p - q); };
   const nA = [12, 7, 4][lod], soft: number[] = [], must = [zf, zr, ...B.top.map((p) => p[0]), ...[...B.left, ...B.right].flatMap((r) => [r[0], r[1]]), ...(B.screen ? [B.screen[0], B.screen[1]] : [])];
-  for (const a of [wb / 2, -wb / 2]) for (let i = 0; i <= nA; i++) soft.push(a - Ra * 0.995 * Math.cos((i / nA) * Math.PI));
+  for (const a of [wb / 2, -wb / 2]) { for (let i = 0; i <= nA; i++) soft.push(a - Ra * 0.995 * Math.cos((i / nA) * Math.PI)); if (hero) soft.push(a - Ra - 0.035, a + Ra + 0.035); }
   for (const d of lod === 2 ? [0.2] : [0.05, 0.14, 0.28, 0.45]) soft.push(zf - d, zr + d); for (let z = zr; z < zf; z += [bus ? 0.6 : 0.35, 0.9, 2][lod]) soft.push(z);
   const Z = merge(must, soft, [0.03, 0.05, 0.1][lod]);
   const wins = [...B.left, ...B.right, ...B.front, ...B.rear], winY = [...new Set(wins.flatMap((r) => [r[2], r[3]]))], ws = Math.max(...winY);
@@ -100,6 +108,10 @@ export function buildBoxy(b: VehicleBuild, lod: 0 | 1 | 2): ReturnType<typeof bu
     out.grid(P.length, ring.length - 1, (i, j) => { const p = P[i % P.length], k = ring[j], x = s * lerp(cx, p[0], k), y = lerp(cy, p[1], k); return [...on(front, x, y, 0.004 + 0.022 * (1 - k ** 4) + extra), ...uv(x, y)]; }, (s > 0) !== front);
   }
   if (lod < 2) addBadges(g, b.car, w, on);
+  if (B.sign && lod < 2 && b.v.livery === 0) {
+    const n = lod ? 3 : 8, uv = uvFace(true), G = B.sign; g.color('#ffffff', 1);
+    g.grid(n, n, (i, j) => { const p = (i / n - 0.5) * 2, q = j / n, x = p * G.half, z = lerp(G.z0, G.z1, q), y = topY(z) + B.crown * smoothstep(zf + 0.2, zf - 0.7, z) * (1 - (x / (halfW(z) - 0.06)) ** 2); return [x, y + 0.01, warp(z, Math.abs(x) / halfW(z), y) + 0.004, ...uv((p * G.w) / 2, G.y + (q - 0.5) * G.h)]; }, false);
+  }
   // --- Underside and wheel wells ---------------------------------------------------------------------------------------------
   paint('dark', 0.05); g.quad([-w * 0.9, sill, zr + 0.1], [w * 0.9, sill, zr + 0.1], [w * 0.9, sill, zf - 0.3], [-w * 0.9, sill, zf - 0.3]); g.idx.push(...g.idx.slice(-6).reverse());
   for (const a of [wb / 2, -wb / 2]) for (const s of [1, -1]) { const wi = w - (bus ? 0.48 : 0.36), q = (i: number) => a - Ra * Math.cos((i / nA) * Math.PI); g.grid(nA, 1, (i, j) => { const z = q(i), y = arch(z); return [s * (j ? wi : sideX(z, y) - 0.004), y, z]; }, s < 0); g.grid(nA, 1, (i, j) => { const z = q(i); return [s * wi, j ? arch(z) : 0.24, z]; }, s > 0); }
@@ -117,17 +129,17 @@ export function buildBoxy(b: VehicleBuild, lod: 0 | 1 | 2): ReturnType<typeof bu
       for (const [s, z] of [[-1, 3.3], [1, 3.2]]) { const x = s * (sideX(z, 2.62) + 0.006), y0 = 2.51, y1 = 2.69, W = 0.62; for (const [out, o] of [[g, 0], [lights, 0.006]] as const) { if (out === g) paint('dark', 0.8); else lights.color('#ffffff', 1); const u = (k: number, v: number): Pt => maskUv(true)(lerp(-0.86, 0.86, k), lerp(2.6, 2.86, v)), X = x + s * o; out.quad([X, y0, z + s * W], [X, y0, z - s * W], [X, y1, z - s * W], [X, y1, z + s * W], out === g ? undefined : [...u(0, 0), ...u(1, 0), ...u(1, 1), ...u(0, 1)]); } }
       if (hero) { paint('black', 0.3); for (const [a, c] of B.doors) for (const z of [a, (a + c) / 2, c]) g.box(-sideX(z, 1.5) - 0.004, 1.45, z, 0.02, 2.06, 0.022); }
     } else {
-      for (const s of [1, -1]) { const z = 1.62, x = s * (w + 0.13), y = 1.2; paint('black', 0.35); g.box(s * (w - 0.02), y - 0.05, z, 0.2, 0.05, 0.07); if (hero) g.grid(12, 4, (i, j) => { const th = (i / 12) * 6.2832, k = Math.cos((j / 4) * Math.PI * 0.5) ** 0.4, q = (v: number) => Math.sign(v) * Math.abs(v) ** 0.5; return [x + q(Math.cos(th)) * 0.095 * k, y + 0.04 + q(Math.sin(th)) * 0.135 * k, z - 0.05 + Math.sin((j / 4) * Math.PI * 0.5) * 0.12]; }, true); else g.box(x, y + 0.04, z, 0.19, 0.27, 0.12, 0.9); paint('chrome', 1); g.quad([x + 0.08, y - 0.07, z - 0.055], [x - 0.08, y - 0.07, z - 0.055], [x - 0.08, y + 0.15, z - 0.055], [x + 0.08, y + 0.15, z - 0.055]); }
+      const K = B.cab!; for (const s of [1, -1]) { const [z, y] = K.mirror, x = s * (w + 0.13); paint('black', 0.35); g.box(s * (w - 0.02), y - 0.05, z, 0.2, 0.05, 0.07); if (hero) g.grid(12, 4, (i, j) => { const th = (i / 12) * 6.2832, k = Math.cos((j / 4) * Math.PI * 0.5) ** 0.4, q = (v: number) => Math.sign(v) * Math.abs(v) ** 0.5; return [x + q(Math.cos(th)) * 0.095 * k, y + 0.04 + q(Math.sin(th)) * 0.135 * k, z - 0.05 + Math.sin((j / 4) * Math.PI * 0.5) * 0.12]; }, true); else g.box(x, y + 0.04, z, 0.19, 0.27, 0.12, 0.9); paint('chrome', 1); g.quad([x + 0.08, y - 0.07, z - 0.055], [x - 0.08, y - 0.07, z - 0.055], [x - 0.08, y + 0.15, z - 0.055], [x + 0.08, y + 0.15, z - 0.055]); }
       paint('black', 0.35); const zc = B.screen![1]; if (hero) for (const [x0, x1] of [[0.62, 0.02], [-0.08, -0.66]]) { const p = (x: number, k: number): V3 => { const z = zc - k * 0.74; return [x, topY(z) + 0.05, warp(z, Math.abs(x) / w, topY(z)) + 0.02]; }; g.tube(p(x0, 0.0), p((x0 + x1) / 2, 0.16), 0.011, 0.008, 5, false); g.tube(p(x0 - 0.02, 0.12), p(x1, 0.2), 0.009, 0.009, 5, false); }
-      if (hero) { for (const s of [1, -1]) { paint('black', 0.35); g.box(s * (sideX(0.62, 0.98) + 0.012), 0.98, 0.62, 0.026, 0.035, 0.17); g.box(s * (sideX(1, 0.72) + 0.004), 0.72, -0.35, 0.02, 0.05, 3.7); } g.box(-sideX(0.1, 0.98) - 0.012, 0.98, 0.14, 0.026, 0.035, 0.17); g.box(0, 0.835, zr - 0.03, 0.3, 0.035, 0.03); g.box(-sideX(-1.2, 1.02) - 0.004, 1.04, -1.25, 0.014, 0.03, 2.1); }
+      if (hero) { for (const s of [1, -1]) { paint('black', 0.35); g.box(s * (sideX(0, K.handle[1]) + 0.012), K.handle[1], K.handle[0], 0.026, 0.035, 0.17); g.box(s * (sideX(0, K.strip[0]) + 0.004), K.strip[0], K.strip[1], 0.02, 0.05, K.strip[2]); } g.box(-sideX(0, K.handle[1]) - 0.012, K.handle[1], K.slide, 0.026, 0.035, 0.17); g.box(0, K.rear, zr - 0.03 + (K.shift[2] ? 0.07 : 0), 0.3, 0.035, 0.03); g.box(-sideX(0, K.rail[0]) - 0.004, K.rail[0], K.rail[1], 0.014, 0.03, K.rail[2]); }
       // Amber beacon above the cab.
-      paint('black', 0.4); g.tube([0.0, H, 0.42], [0.0, H + 0.035, 0.42], 0.085, 0.08, 12); paint('chrome', 1); g.color('#ff8410', 1); g.tube([0.0, H + 0.035, 0.42], [0.0, H + 0.14, 0.42], 0.068, 0.06, 12);
+      if (K.beacon) { paint('black', 0.4); g.tube([0.0, H, 0.42], [0.0, H + 0.035, 0.42], 0.085, 0.08, 12); paint('chrome', 1); g.color('#ff8410', 1); g.tube([0.0, H + 0.035, 0.42], [0.0, H + 0.14, 0.42], 0.068, 0.06, 12); }
     }
     if (hero) { paint('black', 0.3); g.tube([0.3, topY(bus ? 4 : 0.6) + 0.03, bus ? 4 : 0.6], [0.3, topY(0) + 0.3, bus ? 3.8 : 0.42], 0.007, 0.003, 5, false); }
   }
 
   // --- Inside ------------------------------------------------------------------------------------------------------------------------
-  const driver: V3 = bus ? [0.72, 2.0, 4.42] : [0.46, 1.52, 0.72], helm = bus ? { at: [0.72, 1.62, 5.02] as V3, tilt: 0.85, size: 1.4 } : { at: [0.46, 1.2, 1.2] as V3, tilt: 0.7, size: 1.14 };
+  const [dx, dy, dz] = B.cab?.shift ?? [0, 0, 0], sx = 0.46 + dx, driver: V3 = bus ? [0.72, 2.0, 4.42] : [sx, 1.52 + dy, 0.72 + dz], helm = bus ? { at: [0.72, 1.62, 5.02] as V3, tilt: 0.85, size: 1.4 } : { at: [sx, 1.2 + dy * 1.4, 1.2 + dz] as V3, tilt: dz < 0 ? 0.5 : 0.7, size: dz < 0 ? 1.05 : 1.14 };
   if (hero) {
     const I = (h: string, gl = 0.15) => inn.color(h, gl), wi = w - 0.09;
     if (bus) {
@@ -142,12 +154,12 @@ export function buildBoxy(b: VehicleBuild, lod: 0 | 1 | 2): ReturnType<typeof bu
       I('#3a3d46'); inn.box(0.62, 0.62, 4.5, 1.05, 0.36, 1.5); inn.box(0.62, 1.2, 3.82, 1.1, 1.5, 0.05); inn.box(0.12, 1.1, 4.35, 0.04, 0.8, 0.9); I('#24262d'); inn.box(0.0, 0.98, 5.2, 2.2, 0.34, 0.34, 0.94); I('#1a1a21'); inn.box(0.72, 1.24, 5.18, 0.62, 0.2, 0.2, 0.86); I('#7fd0ff', 0.2); inn.box(0.72, 1.27, 5.075, 0.34, 0.09, 0.01); I('#d0d4da', 0.7); inn.tube([0.72, 0.8, 5.22], [0.72, 1.6, 5.04], 0.035, 0.03, 8);
       I('#2a3550'); inn.box(0.72, 1.36, 4.52, 0.48, 0.13, 0.48); inn.place(0.72, 1.74, 4.22, -0.16); inn.box(0, 0, 0, 0.46, 0.74, 0.12, 0.84); inn.unplace(); I('#22242b'); inn.box(0.72, 1.04, 4.5, 0.3, 0.52, 0.32);
     } else {
-      const z1 = B.screen![1]; I('#24242c'); inn.box(0, 0.58, 1.0, wi * 2, 0.05, 1.7); for (const s of [1, -1]) inn.box(s * (wi - 0.02), 0.84, 1.0, 0.05, 0.5, 1.5); I('#33343e'); inn.box(0, 1.0, z1 - 0.16, wi * 1.94, 0.26, 0.42, 0.92); I('#1a1a21'); inn.box(0.46, 1.13, z1 - 0.28, 0.4, 0.13, 0.2, 0.86); I('#e9e2c8', 0.2); for (const x of [0.55, 0.38]) inn.tube([x, 1.15, z1 - 0.385], [x, 1.15, z1 - 0.39], 0.05, 0.05, 12); I('#0c0c10', 0.7); inn.box(0, 1.0, z1 - 0.38, 0.22, 0.1, 0.02); I('#4fd0ff', 0.2); inn.box(0, 1.01, z1 - 0.393, 0.12, 0.024, 0.004); I('#e8e6dc'); inn.box(-0.42, 1.14, z1 - 0.2, 0.32, 0.05, 0.24); I('#b98a4e'); inn.box(-0.5, 1.02, 0.78, 0.36, 0.26, 0.3); // clipboard and a parcel on the passenger seat
-      for (const x of [0.46, -0.46]) { I('#2c3a36'); inn.box(x, 0.88, 0.8, 0.5, 0.16, 0.5); inn.place(x, 1.24, 0.5, -0.16); inn.box(0, 0, 0, 0.48, 0.68, 0.13, 0.84); inn.box(0, 0.42, 0, 0.26, 0.17, 0.1); inn.unplace(); I('#1c1c22'); inn.box(x, 0.7, 0.8, 0.4, 0.22, 0.4); }
-      I('#4a4d56'); inn.box(0, 1.22, 0.3, wi * 1.94, 1.3, 0.04, 0.94); I('#c9ccd4', 0.9); inn.tube([0.08, 0.62, 1.2], [0.1, 1.0, 1.12], 0.011, 0.008, 6, false); I('#16161b'); inn.box(0.1, 1.02, 1.12, 0.05, 0.05, 0.05);
+      const z1 = B.screen![1], K = B.cab!; I('#24242c'); inn.box(0, 0.58 + dy, 1.0 + dz, wi * 2, 0.05, 1.7); for (const s of [1, -1]) inn.box(s * (wi - 0.02), 0.84 + dy, 1.0 + dz, 0.05, 0.5, 1.5); I('#33343e'); inn.box(0, 1.0 + dy, z1 - 0.16, wi * 1.94, 0.26, 0.42, 0.92); I('#1a1a21'); inn.box(sx, 1.13 + dy, z1 - 0.28, 0.4, 0.13, 0.2, 0.86); I('#e9e2c8', 0.2); for (const x of [sx + 0.09, sx - 0.08]) inn.tube([x, 1.15 + dy, z1 - 0.385], [x, 1.15 + dy, z1 - 0.39], 0.05, 0.05, 12); I('#0c0c10', 0.7); inn.box(0, 1.0 + dy, z1 - 0.38, 0.22, 0.1, 0.02); I('#4fd0ff', 0.2); inn.box(0, 1.01 + dy, z1 - 0.393, 0.12, 0.024, 0.004); I('#e8e6dc'); inn.box(-0.42, 1.14 + dy, z1 - 0.2, 0.32, 0.05, 0.24); I('#b98a4e'); inn.box(-0.5 - dx, 1.02 + dy, 0.78 + dz, 0.36, 0.26, 0.3); // clipboard and a parcel on the passenger seat
+      for (const x of [sx, -sx]) { I('#2c3a36'); inn.box(x, 0.88 + dy, 0.8 + dz, 0.5, 0.16, 0.5); inn.place(x, 1.24 + dy, 0.5 + dz, -0.16); inn.box(0, 0, 0, 0.48, 0.68, 0.13, 0.84); inn.box(0, 0.42, 0, 0.26, 0.17, 0.1); inn.unplace(); I('#1c1c22'); inn.box(x, 0.7 + dy, 0.8 + dz, 0.4, 0.22, 0.4); }
+      I('#4a4d56'); inn.box(0, K.bulk[0], 0.3 + dz, wi * 1.94 - (dz ? 0.1 : 0), K.bulk[1], 0.04, 0.94); I('#c9ccd4', 0.9); inn.tube([0.08, 0.62 + dy, 1.2 + dz], [0.1, 1.0 + dy, 1.12 + dz], 0.011, 0.008, 6, false); I('#16161b'); inn.box(0.1, 1.02 + dy, 1.12 + dz, 0.05, 0.05, 0.05);
     }
   }
   const zh = on(true, B.bulbs[0][0], B.bulbs[0][1])[2], ty = (B.tailPoly[0][1] + B.tailPoly[2][1]) / 2, tx = (B.tailPoly[0][0] + B.tailPoly[1][0]) / 2, zt = on(false, tx, ty)[2];
-  const dims: BodyDims = { z0: zr, z1: zf, w, length: L, axF: wb / 2, axR: -wb / 2, exhausts, heads: [[B.bulbs[0][0], B.bulbs[0][1], zh + 0.03], [-B.bulbs[0][0], B.bulbs[0][1], zh + 0.03]], tails: [[tx, ty, zt - 0.03], [-tx, ty, zt - 0.03]], purge: [[w * 0.6, 1.0, zf - 0.5], [-w * 0.6, 1.0, zf - 0.5]], roofY: H, driver, hood: bus ? [0, 1.5, zf + 0.12] : [0, 1.3, zf - 0.5], helm };
+  const dims: BodyDims = { z0: zr, z1: zf, w, length: L, axF: wb / 2, axR: -wb / 2, exhausts, heads: [[B.bulbs[0][0], B.bulbs[0][1], zh + 0.03], [-B.bulbs[0][0], B.bulbs[0][1], zh + 0.03]], tails: [[tx, ty, zt - 0.03], [-tx, ty, zt - 0.03]], purge: [[w * 0.6, 1.0 + dy, zf - 0.5], [-w * 0.6, 1.0 + dy, zf - 0.5]], roofY: H, driver, hood: bus ? [0, 1.5, zf + 0.12] : [0, 1.3 + dy, zf - 0.5], helm };
   return { shell: g.build(40), glass: glass.build(40), lights: lights.build(50), interior: hero ? inn.build(30) : null, dims };
 }

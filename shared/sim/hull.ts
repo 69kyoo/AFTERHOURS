@@ -6,7 +6,7 @@ export function hulls(c: CarSpec): RAPIER.ColliderDesc[] {
   const box = (y0: number, y1: number, z0: number, z1: number, w = c.width, r = 0.12) =>
     RAPIER.ColliderDesc.roundCuboid(w / 2 - r, (y1 - y0) / 2 - r, (z1 - z0) / 2 - r, r).setTranslation(0, (y0 + y1) / 2, (z0 + z1) / 2).setFriction(0.08).setRestitution(0.15), l = c.length / 2;
   switch (c.kind) {
-    case 'van': return [box(0.28, 1.05, -l, l), box(0.95, c.height - 0.04, -l + 0.02, l - 1.15, c.width - 0.08)];
+    case 'van': return [box(0.28, 1.05, -l, l), box(0.95, c.height - 0.04, -l + 0.02, l - c.length * 0.235, c.width - 0.08)];
     case 'bus': return [box(0.46, c.height - 0.03, -l, l, c.width, 0.2)];
     case 'scooter': return [box(0.2, 1.7, -0.5, 0.5, 0.5, 0.16)]; // rider included
     default: return [box(0.26, 0.98, -l, l), RAPIER.ColliderDesc.cuboid(c.width * 0.36, 0.2, c.length * 0.2).setTranslation(0, 1.1, -0.2).setFriction(0.3)];

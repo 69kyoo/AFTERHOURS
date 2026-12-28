@@ -133,3 +133,16 @@ BMW and Passat measured one after the other on the same square, in the public bu
 | Particles | 5 to 7 | 7 to 13 | 234 to 257 |
 
 The Passat has about twice the close-up triangles of the other cars: about 32,000 on the turntable, against 12,300 and 6,900 at the two distance levels. With all thirteen vehicles, 16 players take 5.5 ms per synced frame, 1.40 ms per server tick and run at 65 frames per second with a 4x slower CPU. All budgets still pass.
+
+## Two more vans: before and after
+
+The Bárdi Autó Caddy and the GLS Sprinter against the release before them, measured within minutes of each other on the same machine, 16 players on one street. The machine was slower that day than for the figures above (the old release also dropped from 65 to 42 frames per second with a 4x slower CPU), so only compare within this table.
+
+| | thirteen vehicles, one run | fifteen vehicles, two runs |
+| --- | --- | --- |
+| Synced frame, ms | 8.3 | 7.0 and 6.8 |
+| Client CPU, ms | 3.00 | 2.90 and 3.18 |
+| Server tick, ms | 1.80 | 1.73 and 1.81 |
+| Frames per second, CPU 4x slower | 42 | 43 and 42 |
+
+No measurable difference; all budgets pass. Close up the Caddy has about 11,600 triangles and the Sprinter 12,300.
