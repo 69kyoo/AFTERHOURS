@@ -16,8 +16,11 @@ export class CarSound {
     const c = a.ctx!; this.node = new AudioWorkletNode(c, 'car-voice', { numberOfInputs: 0, outputChannelCount: [1] }); this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 18000; this.gain = c.createGain(); this.gain.gain.value = 0; this.send = c.createGain(); this.send.gain.value = 0.3; this.node.connect(this.lp).connect(this.gain);
     if (own) this.gain.connect(a.bus.engine); else { const p = (this.pan = new PannerNode(c, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: 7, rolloffFactor: 1.15, maxDistance: 400 })); this.gain.connect(p).connect(a.bus.engine); } (this.pan ?? this.gain).connect(this.send).connect(a.reverb!); this.setBuild(build, seed);
   }
-  setBuild(b: VehicleBuild, seed: number) { this.node.port.postMessage({ voice: CARS[b.car].voice, seed }); this.params.exhaust = b.v.exhaustP; this.params.turbo = b.v.turbo; this.params.antilag = b.v.antilag ? 1 : 0; }
-  pop(a: number) { this.node.port.postMessage({ pop: a }); }
+  private voiced = '';
+  /** Only a different car needs a new voice. Swapping parts keeps the engine running, so dragging a slider does not make it stutter. */
+  setBuild(b: VehicleBuild, seed: number) { if (this.voiced !== b.car) { this.voiced = b.car; this.node.port.postMessage({ voice: CARS[b.car].voice, seed }); } const v = b.v; Object.assign(this.params, { exhaust: v.exhaustP, turbo: v.turbo, spool: v.spoolSound, spoolVol: v.spoolVol, valve: v.valveSound, valveVol: v.valveVol, note: v.exhaustNote }); }
+  /** `kind` 0 is an ordinary backfire, 1 to 5 an anti-lag bang. */
+  pop(a: number, kind = 0) { this.node.port.postMessage({ pop: a, kind }); }
   /** `inside` muffles the exhaust when the camera sits in the cabin. */
   update(x: number, y: number, z: number, cam: THREE.Vector3, dt: number, inside: boolean, level = 1) {
     const c = this.a.ctx!, t = c.currentTime, d = Math.hypot(x - cam.x, y - cam.y, z - cam.z), v = clamp((d - this.lastD) / Math.max(dt, 1e-3), -60, 60); this.lastD = d; const p = this.params; this.node.port.postMessage({ p: this.own ? p : { ...p, rpm: p.rpm * (343 / (343 + v * 0.8)) } });

@@ -44,7 +44,7 @@ export class VehicleSim {
     const c = t.spec, b = this.body;
     while (b.numColliders()) this.world.removeCollider(b.collider(0), false);
     for (const h of hulls(c)) this.world.createCollider(h.setDensity(0), b);
-    const m = c.mass, l = c.length, w = c.width;
+    const m = t.mass, l = c.length, w = c.width;
     b.setAdditionalMassProperties(m, { x: 0, y: 0.42, z: (c.frontBias - 0.5) * c.wheelbase * 0.6 }, { x: (m * (l * l + 1)) / 13, y: (m * (l * l + w * w)) / 13, z: (m * (w * w + 1)) / 9 }, { x: 0, y: 0, z: 0, w: 1 }, true);
   }
 
@@ -63,7 +63,7 @@ export class VehicleSim {
   }
 
   step(inp: Input, dt: number) {
-    const s = this.s, t = this.t, c = t.spec, body = this.body, m = c.mass;
+    const s = this.s, t = this.t, c = t.spec, body = this.body, m = t.mass;
     const p = body.translation(), q = body.rotation(), v = body.linvel(), w = body.angvel();
     // Basis vectors from the quaternion.
     const fx = 2 * (q.x * q.z + q.w * q.y), fy = 2 * (q.y * q.z - q.w * q.x), fz = 1 - 2 * (q.x * q.x + q.y * q.y);
@@ -99,17 +99,17 @@ export class VehicleSim {
 
     // --- Steering with speed-sensitive lock and self-aligning countersteer ---------------------------
     const slide = smoothstep(0.12, 0.4, Math.abs(beta)) * smoothstep(4, 9, speed) * (vf > 0 ? 1 : 0);
-    const lock = lerp(lerp(c.steerMax, 0.115, smoothstep(4, 52, speed)), c.steerMax * 0.78, slide);
+    const lock = lerp(lerp(t.steerMax, 0.115, smoothstep(4, 52, speed)), t.steerMax * 0.78, slide);
     let target = -inp.steer * lock + slide * clamp(beta, -0.9, 0.9) * (inp.steer === 0 ? 0.8 : 0.62);
-    target = clamp(target, -c.steerMax, c.steerMax);
+    target = clamp(target, -t.steerMax, t.steerMax);
     s[S.STEER] = approach(s[S.STEER], target, dt * c.steerRate * (Math.abs(target) < Math.abs(s[S.STEER]) ? 1.35 : 0.8) * lerp(0.6, 1.1, slide));
     const cs = Math.cos(s[S.STEER]), sn = Math.sin(s[S.STEER]);
 
     // --- Engine, turbo, gearbox --------------------------------------------------------------------------
     const nDriven = c.drive === 'AWD' ? 4 : 2;
     const wF = (s[S.W0] + s[S.W1]) / 2, wR = (s[S.W2] + s[S.W3]) / 2;
-    const wDrive = c.drive === 'RWD' ? wR : c.drive === 'FWD' ? wF : wF * c.frontSplit + wR * (1 - c.frontSplit);
-    const ratio = (gear < 0 ? -c.gears[0] : c.gears[gear - 1]) * t.final;
+    const wDrive = c.drive === 'RWD' ? wR : c.drive === 'FWD' ? wF : wF * t.frontSplit + wR * (1 - t.frontSplit);
+    const ratio = (gear < 0 ? -t.gears[0] : t.gears[gear - 1]) * t.final;
     const rpmWheel = Math.abs(wDrive * ratio) * 9.5493;
     const lazy = Math.min(1, t.redline / 6000); // big diesels gain and lose revs slowly
     const neutral = holdBrake === 1 || (rev && s[S.KICK_ARM] > 0) || (still && rev) || (still && throttle < 0.05);
@@ -119,42 +119,45 @@ export class VehicleSim {
     const shifting = s[S.SHIFT] > 0;
     if (neutral) {
       const cap = arming ? t.launchRpm : t.redline;
-      if (s[S.RPM] > cap) s[S.LIMIT] = arming ? 0.045 : 0.07;
+      if (s[S.RPM] > cap) s[S.LIMIT] = arming ? 0.045 : t.limitHold;
       const up = s[S.LIMIT] > 0 ? -9000 : s[S.THROTTLE] * 15500 - 5200 * (1 - s[S.THROTTLE]) * (s[S.RPM] / t.redline + 0.25);
       s[S.RPM] = clamp(s[S.RPM] + up * lazy * dt, c.idle, t.redline + 150);
     } else {
       const slipRpm = el ? 0 : c.idle + throttle * (s[S.LAUNCH_T] > 0 ? t.launchRpm - c.idle : Math.min(2200, t.redline * 0.34)) * (s[S.GEAR] === 1 || gear < 0 ? 1 : 0.2);
       const want = shifting ? s[S.RPM] - 9000 * lazy * dt : Math.max(rpmWheel, slipRpm);
       s[S.RPM] += (clamp(want, c.idle, t.redline + 200) - s[S.RPM]) * Math.min(1, dt * 24);
-      if (s[S.RPM] > t.redline) s[S.LIMIT] = 0.06;
+      if (s[S.RPM] > t.redline) s[S.LIMIT] = t.limitHold * 0.86;
     }
     s[S.LIMIT] = Math.max(0, s[S.LIMIT] - dt);
     if (gear > 0 && !shifting && !neutral) {
-      if (s[S.RPM] > t.redline * 0.965 && gear < c.gears.length && throttle > 0.3 && rpmWheel > t.redline * 0.95 && vf * 1.6 > (t.redline * 0.95) / (ratio * 9.5493) * c.wheelRadius) { gear++; s[S.SHIFT] = t.shiftTime; }
+      if (s[S.RPM] > t.redline * 0.965 && gear < t.gears.length && throttle > 0.3 && rpmWheel > t.redline * 0.95 && vf * 1.6 > (t.redline * 0.95) / (ratio * 9.5493) * c.wheelRadius) { gear++; s[S.SHIFT] = t.shiftTime; }
       else if (gear > 1) {
-        const down = c.gears[gear - 2] * t.final, groundRpm = (Math.max(vf, 0) / c.wheelRadius) * down * 9.5493;
+        const down = t.gears[gear - 2] * t.final, groundRpm = (Math.max(vf, 0) / c.wheelRadius) * down * 9.5493;
         if (groundRpm < t.redline * (throttle > 0.5 ? 0.62 : 0.45)) { gear--; s[S.SHIFT] = t.shiftTime * 0.6; }
       }
     }
     s[S.GEAR] = gear;
     const load = s[S.THROTTLE] * (s[S.LIMIT] > 0 ? 0.2 : 1);
     // A beast holds its boost on the limiter while it is being revved at a standstill.
-    const boostTarget = (c.voice.beast && neutral && still ? s[S.THROTTLE] : load) * smoothstep(0.28, 0.58, s[S.RPM] / t.redline);
+    let boostTarget = (c.voice.beast && neutral && still ? s[S.THROTTLE] : load) * smoothstep(0.28, 0.58, s[S.RPM] / t.redline);
+    // Anti-lag burns fuel in the manifold: the turbo keeps spinning with the throttle shut, and the engine brakes less for it.
+    const bangs = t.alHold > 0 && gear > 0 && s[S.RPM] > t.redline * t.alFrom && (arming || (rev && still) ? t.alLaunch : throttle < 0.15 && t.alLift);
+    if (bangs) boostTarget = Math.max(boostTarget, t.alHold);
     s[S.BOOST] += (boostTarget - s[S.BOOST]) * Math.min(1, dt * (boostTarget > s[S.BOOST] ? t.spool * 1.6 : 7));
 
     // --- Nitro ---------------------------------------------------------------------------------------------
     this.nitroOn = (btn & BTN.NITRO) !== 0 && s[S.NITRO] > 0.01 && throttle > 0.1 && gear > 0 && !holdBrake;
     this.purgeOn = (btn & BTN.PURGE) !== 0 && s[S.NITRO] > 0.02;
-    if (this.nitroOn) s[S.NITRO] = Math.max(0, s[S.NITRO] - dt / 4.5);
+    if (this.nitroOn) s[S.NITRO] = Math.max(0, s[S.NITRO] - dt / t.nitroTime);
     else if (this.purgeOn) s[S.NITRO] = Math.max(0, s[S.NITRO] - dt / 14);
     else s[S.NITRO] = Math.min(1, s[S.NITRO] + dt / (26 - 14 * slide));
 
     let drive = 0;
     if (!neutral && !shifting) {
       if (s[S.LIMIT] <= 0) drive = this.torqueAt(s[S.RPM]) * throttle * (1 + t.turboGain * s[S.BOOST]) * ratio * 0.9;
-      if (throttle < 0.05 && rpmWheel > c.idle) drive -= Math.sign(wDrive) * (c.coast ?? 34) * Math.abs(ratio) * (s[S.RPM] / t.redline);
+      if (throttle < 0.05 && rpmWheel > c.idle) drive -= Math.sign(wDrive) * (c.coast ?? 34) * (bangs ? 1 - 0.55 * t.alHold : 1) * Math.abs(ratio) * (s[S.RPM] / t.redline);
     }
-    if (this.nitroOn) drive *= 1.45;
+    if (this.nitroOn) drive *= 1 + 0.45 * t.nitroForce;
     if (s[S.LAUNCH_T] > 0) drive *= 1.25;
     if (s[S.KICK] > 0) drive *= 1 + 1.6 * s[S.KICK];
 
@@ -171,7 +174,7 @@ export class VehicleSim {
       const reach = r + REST + DROOP, hit = this.world.castRay(ray, reach, true, RAPIER.QueryFilterFlags.ONLY_FIXED);
       const bias = front ? c.frontBias : 1 - c.frontBias, stat = (m * g * bias) / 2;
       const drivenHere = c.drive === 'AWD' || (c.drive === 'FWD') === front;
-      const share = drivenHere ? (c.drive === 'AWD' ? (front ? c.frontSplit : 1 - c.frontSplit) / 2 : 1 / nDriven) : 0;
+      const share = drivenHere ? (c.drive === 'AWD' ? (front ? t.frontSplit : 1 - t.frontSplit) / 2 : 1 / nDriven) : 0;
       let om = s[S.W0 + i];
       const Td = drive * share;
       if (!hit) {
@@ -197,7 +200,7 @@ export class VehicleSim {
       if (s[S.LAUNCH_T] > 0) mu *= 1.3;
       const muN = mu * N;
       // Longitudinal: implicit wheel spin, so grip never explodes at low speed.
-      let brakeT = brake * t.brake * m * g * r * (front ? 0.34 : 0.2);
+      let brakeT = brake * m * g * r * (front ? t.brakeF : t.brakeR);
       if (hand && !front) brakeT += m * g * r * 0.6;
       if (holdBrake) brakeT += m * g * r;
       om += (Td / I) * dt;
@@ -230,14 +233,17 @@ export class VehicleSim {
       o.skid = clamp((Math.abs(vLat) - 2.2) / 7 + (Math.abs(slip) - 3) / 14, 0, 1);
     }
 
+    // A tighter differential drags the two driven wheels of an axle towards the same speed.
+    if (t.diff > 0) for (const a of c.drive === 'AWD' ? [0, 2] : c.drive === 'FWD' ? [0] : [2]) { const mid = (s[S.W0 + a] + s[S.W1 + a]) / 2; s[S.W0 + a] += (mid - s[S.W0 + a]) * t.diff; s[S.W1 + a] += (mid - s[S.W1 + a]) * t.diff; }
+
     // --- Body forces and drift assists ------------------------------------------------------------------------
     const air = -c.drag * 1.25 * speed, roll = this.grounded ? -m * 0.12 : 0, inv = speed > 0.1 ? 1 / speed : 0, im = this.im;
     let push = 0;
-    if (this.nitroOn && this.grounded >= 2) push += el ? m * 1.7 * (1 - smoothstep(14, 19.5, speed)) : m * 4.2;
+    if (this.nitroOn && this.grounded >= 2) push += el ? m * 1.7 * (1 - smoothstep(14, 19.5, speed)) : m * 4.2 * t.nitroForce;
     im.x = (v.x * (air + roll * inv) + fx * push) * dt; im.y = -(speed * speed * (el ? 0 : 0.55)) * dt; im.z = (v.z * (air + roll * inv) + fz * push) * dt;
     if (slide > 0 && this.grounded >= 2 && throttle > 0.2) {
       // Hold momentum through the slide: the single most important arcade cheat. Fades out at speed.
-      const keep = m * 3.2 * slide * throttle * (1 - smoothstep(16, 34, speed)) * inv;
+      const keep = m * 3.2 * t.driftHelp * slide * throttle * (1 - smoothstep(16, 34, speed)) * inv;
       im.x += v.x * keep * dt; im.z += v.z * keep * dt;
     }
     body.applyImpulse(im, true);
@@ -245,7 +251,7 @@ export class VehicleSim {
       const yaw = w.x * ux + w.y * uy + w.z * uz, Iy = (m * (c.length ** 2 + c.width ** 2)) / 13;
       let T = -yaw * Iy * (0.5 + slide * 1.5);
       const lim = 0.86, ab = Math.abs(beta);
-      if (vf > 0 && ab > lim && speed > 5) T += Math.sign(beta) * (ab - lim) * Iy * 15 - yaw * Iy * 2.2; // catch the spin
+      if (vf > 0 && ab > lim && speed > 5) T += Math.sign(beta) * (ab - lim) * Iy * 15 * t.driftHelp - yaw * Iy * 2.2; // catch the spin
       // Self-aligning torque: stable at speed, and the car gathers itself up when you let go of the wheel.
       if (vf > 0 && !hand) T += beta * Iy * (1 - Math.abs(inp.steer)) * lerp(1.2 + speed * 0.05, 3.4 - 1.6 * throttle, slide);
       T += -inp.steer * Iy * slide * 1.5; // steering still rotates the car mid-slide

@@ -9,7 +9,7 @@ import { S } from './sim/vehicle.ts';
  *   C->S 'i'  up to 4 inputs of 11 bytes, 30 msg/s
  *   S->C 's'  header + the receiver's own full-precision state (for reconciliation) + 45..60 bytes per other player, 20 Hz
  */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const ROOM = 'street';
 export const MAX_PLAYERS = 16;
 export const SNAP_EVERY = 3; // ticks: 20 Hz

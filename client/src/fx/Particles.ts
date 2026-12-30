@@ -23,6 +23,8 @@ class Ring {
   count() { let c = 0; for (const t of this.live) if (t > globalTime.value) c++; return c; }
 }
 const rnd = (k: number) => (Math.random() - 0.5) * 2 * k;
+/** Flame colours in the order of FLAMES in build.ts: the hot core, then the tongue. */
+export const FIRE = [[[1.4, 1.3, 2.6], [2.6, 0.95, 0.25]], [[1.6, 2.2, 3], [0.2, 0.75, 3]], [[2.4, 1.6, 3], [1.5, 0.3, 3]], [[1.8, 2.8, 1.6], [0.3, 2.5, 0.5]], [[3, 3, 3], [1.9, 1.9, 2.2]]] as const;
 export class Particles {
   group = new THREE.Group(); private soft = new Ring(1400, false); private hot = new Ring(500, true); density = 1;
   constructor() { this.group.add(this.soft.mesh, this.hot.mesh); }
@@ -32,12 +34,12 @@ export class Particles {
   /** Water thrown up by tyres at speed. */
   spray(x: number, y: number, z: number, vx: number, vz: number, k: number) { this.soft.add(x + rnd(0.1), y + 0.06, z + rnd(0.1), vx * 0.5 + rnd(0.5), 0.9 + Math.random() * 0.8, vz * 0.5 + rnd(0.5), 0.42, 0.1, 0.55, 2.4, 0.42, 0.42, 0.56, 0.1 * k); }
   exhaust(x: number, y: number, z: number, vx: number, vz: number) { this.soft.add(x, y, z, vx + rnd(0.1), 0.25, vz + rnd(0.1), 0.9, 0.04, 0.32, 2, 0.42, 0.42, 0.52, 0.09); }
-  flame(p: THREE.Vector3, dir: THREE.Vector3, vx: number, vz: number, k: number) { for (let i = 0; i < 5; i++) { const s = 1 + i * 1.4; this.hot.add(p.x, p.y, p.z, vx + dir.x * s * 1.4 + rnd(0.2), dir.y * s + 0.2, vz + dir.z * s * 1.4 + rnd(0.2), 0.07 + Math.random() * 0.09, 0.09 * k + 0.04, 0.26 * k, 3, i < 2 ? 1.4 : 2.6, i < 2 ? 1.3 : 0.95, i < 2 ? 2.6 : 0.25, 0); } for (let i = 0; i < 3; i++) this.hot.add(p.x, p.y, p.z, vx + dir.x * 5 + rnd(1.6), 1 + Math.random() * 1.6, vz + dir.z * 5 + rnd(1.6), 0.35, 0.018, 0.01, 1, 3, 1.4, 0.4, 1); }
+  flame(p: THREE.Vector3, dir: THREE.Vector3, vx: number, vz: number, k: number, col = 0) { const F = FIRE[col] ?? FIRE[0]; for (let i = 0; i < 5; i++) { const s = 1 + i * 1.4, c = F[i < 2 ? 0 : 1]; this.hot.add(p.x, p.y, p.z, vx + dir.x * s * 1.4 + rnd(0.2), dir.y * s + 0.2, vz + dir.z * s * 1.4 + rnd(0.2), 0.07 + Math.random() * 0.09, 0.09 * k + 0.04, 0.26 * k, 3, c[0], c[1], c[2], 0); } for (let i = 0; i < 3; i++) this.hot.add(p.x, p.y, p.z, vx + dir.x * 5 + rnd(1.6), 1 + Math.random() * 1.6, vz + dir.z * 5 + rnd(1.6), 0.35, 0.018, 0.01, 1, 3, 1.4, 0.4, 1); }
   /** Unburnt diesel: thick black smoke that shoots out, then hangs and rolls upwards. */
   soot(p: THREE.Vector3, dir: THREE.Vector3, k: number) { const g = Math.random() < 0.65 ? 0.004 + Math.random() * 0.02 : 0.1 + Math.random() * 0.1, s = 2.2 + Math.random() * 4.5 * k; this.soft.add(p.x + rnd(0.05), p.y + rnd(0.04), p.z + rnd(0.05), dir.x * s + rnd(0.7), 0.55 + Math.random() * 1.1, dir.z * s + rnd(0.7), 1.5 + Math.random() * 1.3, 0.14, 1.2 + k * 1.2 * Math.random(), 1.7, g * 1.1, g, g * 1.1, 0.55 + 0.35 * k); }
   /** A bang: a white-hot core, a ball of fire, a long tongue and a shower of sparks. */
-  blast(p: THREE.Vector3, dir: THREE.Vector3, k: number) {
-    this.hot.add(p.x + dir.x * 0.25, p.y, p.z + dir.z * 0.25, dir.x * 2, 0.2, dir.z * 2, 0.09, 0.5 * k, 0.75 * k, 3, 3, 2.4, 1.7, 0); for (let i = 0; i < 12; i++) { const s = 2 + i * 1.7; this.hot.add(p.x, p.y, p.z, dir.x * s + rnd(0.5), rnd(0.4) + 0.4, dir.z * s + rnd(0.5), 0.17 + Math.random() * 0.2, 0.16 * k, (0.5 - i * 0.018) * k, 3, 2.7, i < 3 ? 1.9 : 0.85, i < 3 ? 1.1 : 0.14, 0); }
+  blast(p: THREE.Vector3, dir: THREE.Vector3, k: number, col = 0) { const t = FIRE[col]?.[1] ?? FIRE[0][1];
+    this.hot.add(p.x + dir.x * 0.25, p.y, p.z + dir.z * 0.25, dir.x * 2, 0.2, dir.z * 2, 0.09, 0.5 * k, 0.75 * k, 3, 3, 2.4, 1.7, 0); for (let i = 0; i < 12; i++) { const s = 2 + i * 1.7; this.hot.add(p.x, p.y, p.z, dir.x * s + rnd(0.5), rnd(0.4) + 0.4, dir.z * s + rnd(0.5), 0.17 + Math.random() * 0.2, 0.16 * k, (0.5 - i * 0.018) * k, 3, i < 3 ? 2.7 : t[0], i < 3 ? 1.9 : t[1] * 0.9, i < 3 ? 1.1 : t[2] * 0.6, 0); }
     for (let i = 0; i < 14 * k; i++) this.hot.add(p.x, p.y, p.z, dir.x * (3 + Math.random() * 6) + rnd(2.2), 0.8 + Math.random() * 3.6, dir.z * (3 + Math.random() * 6) + rnd(2.2), 0.4 + Math.random() * 0.55, 0.022, 0.01, 0.6, 3.2, 1.5, 0.4, 1);
   }
   /** Boost screaming out from under the bonnet. */

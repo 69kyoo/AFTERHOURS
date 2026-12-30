@@ -146,3 +146,7 @@ The Bárdi Autó Caddy and the GLS Sprinter against the release before them, mea
 | Frames per second, CPU 4x slower | 42 | 43 and 42 |
 
 No measurable difference; all budgets pass. Close up the Caddy has about 11,600 triangles and the Sprinter 12,300.
+
+## Tuning, anti-lag and new interface
+
+Measured after the change only, on the same machine, so this is not a comparison: 16 players on one street take 5.9 ms per synced frame, 2.52 ms client CPU and 1.62 ms per server tick, and run at 62 frames per second with a 4x slower CPU. All six budgets pass.

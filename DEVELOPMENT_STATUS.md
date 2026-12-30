@@ -14,11 +14,14 @@ As of 2026-12-28.
 - **Raging Passat**: revved at a standstill it switches to a distorted voice with bass bangs and a loud turbo whistle, and shows flames, sparks, soot, a dust ring, a glowing grille and a shaking body. Other players see and hear it too. The camera shake follows the setting.
 - **Scooter rider**: kick-off, cruising, tucking at speed, leaning into turns, braking, hopping, foot down at rest, looking round, stepping on and off. The scooter has a bell and an electric motor sound, and is limited to 45 km/h.
 - **Crash cinematics**: big hits cut to a low, letterboxed camera with flying glass and sparks. Slow motion works in single-player only: online, the server cannot slow time for one player, so the shot plays in real time. Cars do not deform. Can be skipped with the camera key or turned off in Settings.
-- **Garage cameras**: 13 angles including wheels, interior, top and a turntable; Auto follows the part being edited.
+- **Tuning**: setups, engine, turbo, anti-lag, gears and handling. Every setting changes the physics, the sound or the flames, and a test checks that none of the physics ones is dead. Bigger turbos pull harder and arrive later. Settings that would do nothing on a car are not offered. The dyno and the numbers come from the function the physics uses. Builds saved before this keep working; their anti-lag switch becomes the Rally level.
+- **Anti-lag**: strength, when it fires, bang sound, volume, bangs per second, unevenness, starting point, flame size and colour. On a turbo car it holds boost with the throttle shut and softens engine braking. On a car without a turbo it only bangs, and the page says so.
+- **Loud engine camera**: revving hard at a standstill pulls the camera low, close and round to the exhaust side, widens the lens, leans with the torque and shakes at the engine's pace, on the street and in the garage. How loud a car counts as depends on its exhaust and anti-lag. It has its own setting and starts off for players whose system asks for less motion.
+- **Garage cameras**: 14 angles including wheels, interior, top and a turntable; Auto follows the part being edited.
 - **Audio**: per-cylinder synthesis for each car, turbo, blow-off, pops with flames, tyres, crashes, city ambience, garage reverb, four original songs.
 - **Customisation**: body, wheels, paint, up to 8 vinyl layers, stance, lights and tuning, all visible or audible at once. Saved builds.
 - **Characters**: body, hair, clothes, shoes, hats, accessories, colours, walking, getting in and out, five emotes.
-- **Interface**: every menu, HUD, radar, name tags, photo mode, key rebinding, settings, performance overlay.
+- **Interface**: one floor plan for every page: car in the middle, navigation along the bottom, settings on the right, information on the left. Rev ribbon and slanted map while driving. HUD, radar, name tags, photo mode, key rebinding, settings, performance overlay.
 - **Accounts**: guest, claim, sign in, sign out. Garage, look, builds and rep are stored in SQLite.
 - **Offline**: with no server you can still drive alone, clearly labelled.
 
@@ -40,8 +43,8 @@ As of 2026-12-28.
 
 ## Tested
 
-- `npm test`: 97 tests over physics, build validation, audio levels and differences between cars, API, sync, reconnection, input flooding, origins and performance budgets.
-- `npm run test:browser`, in real Chrome windows on the production build: every screen, four players seeing each other move, smoke, honk, repaint and reconnect (stopped cars agree within 2 cm), sound starting only after a click, saving across reloads, rebinding, accounts, photo mode, the tuning shop, offline driving, every garage camera, and crash cinematics offline and online.
+- `npm test`: 120 tests over physics, build validation, tuning trade-offs, setups, audio levels and differences between cars, API, sync, reconnection, input flooding, origins and performance budgets.
+- `npm run test:browser`, in real Chrome windows on the production build: every screen, four players seeing each other move, smoke, honk, repaint and reconnect (stopped cars agree within 2 cm), sound starting only after a click, saving across reloads, rebinding, accounts, photo mode, the tuning shop, turbo parts, bangs per second against the slider, the loud engine camera, offline driving, every garage camera, and crash cinematics offline and online.
 - `npm run perf`: 16 players in one street, 15 of them bots.
 
 ## Not tested

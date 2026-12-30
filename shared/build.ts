@@ -18,6 +18,11 @@ const bool = (group: string, label: string, def: boolean): BoolField => ({ kind:
 
 export const RIMS = ['Kanto 5', 'Deep Six', 'Mesh BBQ', 'Turbofan', 'Split 10', 'Tri-Blade', 'Star 7', 'Steelie'];
 const LVL = ['Stock', 'Street', 'Pro', 'Extreme'];
+export const SPOOLS = ['Factory', 'Jet whistle', 'Big rig', 'Siren', 'Twin scroll', 'Blower whine'];
+export const VALVES = ['Factory', 'Quiet', 'Blow-off', 'Flutter', 'Sequential', 'Goose'];
+export const BANGS = ['Crackle', 'Gunshot', 'Machine gun', 'Thunder', 'Popcorn'];
+export const NOTES = ['Factory', 'Deep', 'Raspy', 'Straight pipe'];
+export const FLAMES = ['Orange', 'Blue', 'Violet', 'Green', 'White'];
 
 export const FIELDS = {
   frontBumper: opt('BODY', 'Front bumper', ['Stock', 'Street lip', 'Aggro GT', 'Drift canard'], 1),
@@ -50,7 +55,6 @@ export const FIELDS = {
   heightF: num('STANCE', 'Front ride height', -0.09, 0.04, -0.045, 0.005), heightR: num('STANCE', 'Rear ride height', -0.09, 0.04, -0.04, 0.005),
   camberF: num('STANCE', 'Front camber', -14, 0, -5, 0.5), camberR: num('STANCE', 'Rear camber', -14, 0, -4, 0.5),
   offsetF: num('STANCE', 'Front offset / track', -0.02, 0.09, 0.02, 0.005), offsetR: num('STANCE', 'Rear offset / track', -0.02, 0.09, 0.025, 0.005),
-  stiffness: num('STANCE', 'Suspension stiffness', 0, 1, 0.5),
 
   headColor: col('LIGHTS', 'Headlight colour', '#dfe8ff'),
   underglow: bool('LIGHTS', 'Underglow', false), glowColor: col('LIGHTS', 'Underglow colour', '#7a2cff'),
@@ -58,20 +62,39 @@ export const FIELDS = {
   neon: bool('LIGHTS', 'Grille / sill neon', false), neonColor: col('LIGHTS', 'Neon colour', '#ff2d6f'),
   purgeColor: opt('LIGHTS', 'Purge vapour', ['White', 'Blue', 'Violet'], 1),
 
-  engine: opt('PERFORMANCE', 'Engine', LVL), turbo: opt('PERFORMANCE', 'Turbo', LVL), exhaustP: opt('PERFORMANCE', 'Exhaust', LVL),
-  trans: opt('PERFORMANCE', 'Transmission', LVL), susp: opt('PERFORMANCE', 'Suspension', LVL), tires: opt('PERFORMANCE', 'Tyres', LVL),
-  brakes: opt('PERFORMANCE', 'Brakes', LVL), ecu: opt('PERFORMANCE', 'ECU', LVL),
-  finalDrive: num('PERFORMANCE', 'Final drive', -1, 1, 0, 0.1),
-  launchRpm: num('PERFORMANCE', 'Launch control rpm', 2500, 7500, 4500, 100),
-  antilag: bool('PERFORMANCE', 'Anti-lag', false),
+  engine: opt('ENGINE', 'Engine internals', LVL), ecu: opt('ENGINE', 'ECU map', LVL), exhaustP: opt('ENGINE', 'Exhaust system', LVL),
+  exhaustNote: opt('ENGINE', 'Exhaust note', NOTES), revLimit: num('ENGINE', 'Rev limit', -0.1, 0.1, 0), limiter: opt('ENGINE', 'Limiter', ['Soft', 'Hard', 'Bouncing'], 1),
+  nitroKit: opt('ENGINE', 'Nitrous', ['Balanced', 'Long burn', 'Big shot']),
+
+  turbo: opt('TURBO', 'Turbo kit', ['Stock', 'Quick spool', 'Big single', 'Monster']), boost: num('TURBO', 'Boost pressure', 0.5, 2, 1, 0.05),
+  spoolSound: opt('TURBO', 'Spool sound', SPOOLS), spoolVol: num('TURBO', 'Spool volume', 0, 2, 1, 0.05),
+  valveSound: opt('TURBO', 'Dump valve', VALVES), valveVol: num('TURBO', 'Valve volume', 0, 2, 1, 0.05),
+
+  antilag: opt('ANTILAG', 'Anti-lag', ['Off', 'Mild', 'Rally', 'Savage']), alWhen: opt('ANTILAG', 'Fires', ['Always', 'Lift-off only', 'Launch and rev only']),
+  alSound: opt('ANTILAG', 'Bang sound', BANGS, 1), alVol: num('ANTILAG', 'Bang volume', 0.2, 1.5, 1, 0.05), alRate: num('ANTILAG', 'Bang speed', 2, 24, 10, 1),
+  alChaos: num('ANTILAG', 'Unevenness', 0, 1, 0.5, 0.05), alFrom: num('ANTILAG', 'Starts at', 0.25, 0.85, 0.45), alFlame: num('ANTILAG', 'Flame size', 0, 2, 1, 0.05), alColor: opt('ANTILAG', 'Flame colour', FLAMES),
+
+  trans: opt('GEARS', 'Gearbox', LVL), finalDrive: num('GEARS', 'Final drive', -1, 1, 0, 0.1), gearSpread: num('GEARS', 'Gear spacing', -1, 1, 0, 0.1),
+  diff: opt('GEARS', 'Differential', ['Factory', 'Limited slip', 'Locked']), split: num('GEARS', 'Rear torque bias', -0.25, 0.25, 0), launchRpm: num('GEARS', 'Launch control rpm', 1200, 7500, 4500, 100),
+
+  tires: opt('HANDLING', 'Tyres', LVL), susp: opt('HANDLING', 'Suspension', LVL), stiffness: num('HANDLING', 'Stiffness', 0, 1, 0.5),
+  brakes: opt('HANDLING', 'Brakes', LVL), brakeBias: num('HANDLING', 'Brake bias', -0.12, 0.12, 0), steerLock: num('HANDLING', 'Steering lock', 0.85, 1.35, 1, 0.05),
+  driftHelp: num('HANDLING', 'Drift help', 0.5, 1.5, 1, 0.05), weight: opt('HANDLING', 'Weight saving', LVL),
 } as const satisfies Record<string, Field>;
 
 export type FieldKey = keyof typeof FIELDS;
 
 const BOXY: FieldKey[] = ['badge', 'frontBumper', 'rearBumper', 'skirts', 'widebody', 'spoiler', 'hood', 'roof', 'mirrors', 'exhaust', 'headlights', 'taillights', 'twoTone', 'neon', 'neonColor'];
-const RIDER: FieldKey[] = ['rimColor', 'paint', 'paint2', 'finish', 'pearl', 'livery', 'stiffness', 'headColor', 'underglow', 'glowColor', 'engine', 'susp', 'tires', 'brakes', 'ecu'];
+const RIDER: FieldKey[] = ['rimColor', 'paint', 'paint2', 'finish', 'pearl', 'livery', 'stiffness', 'headColor', 'underglow', 'glowColor', 'engine', 'susp', 'tires', 'brakes', 'ecu', 'steerLock', 'brakeBias', 'weight'];
 /** Whether an option does anything on this sort of vehicle. The garage only shows the ones that do. */
 export const fits = (kind: Kind, k: FieldKey) => (kind === 'car' ? k !== 'livery' : kind === 'scooter' ? RIDER.includes(k) : !BOXY.includes(k));
+/** Whether there is a turbo on this one, from the factory or from the garage. */
+export const turboed = (b: VehicleBuild) => !CARS[b.car].voice.electric && (CARS[b.car].voice.turbo > 0 || b.v.turbo > 0);
+const NEEDS_TURBO: FieldKey[] = ['boost', 'spoolSound', 'spoolVol', 'valveSound', 'valveVol'], NEEDS_AL: FieldKey[] = ['alWhen', 'alSound', 'alVol', 'alRate', 'alChaos', 'alFrom', 'alFlame', 'alColor'];
+/** Like `fits`, but also leaves out settings that would do nothing on the car as it is built right now. */
+export const offers = (b: VehicleBuild, k: FieldKey) => fits(CARS[b.car].kind, k) && (k !== 'split' || CARS[b.car].drive === 'AWD') && (!NEEDS_TURBO.includes(k) || turboed(b)) && (!NEEDS_AL.includes(k) || b.v.antilag > 0);
+/** The sections that change how it drives and sounds; the others change how it looks. */
+export const TUNING = ['ENGINE', 'TURBO', 'ANTILAG', 'GEARS', 'HANDLING'] as const;
 /** Scooters have nowhere to put a vinyl, and nobody reads the roof of a bus. */
 export const takesVinyls = (kind: Kind) => kind !== 'scooter';
 type FieldValue<F> = F extends { kind: 'color' } ? string : F extends { kind: 'bool' } ? boolean : number;
@@ -105,6 +128,7 @@ export function sanitizeBuild(raw: unknown, fallbackCar: CarId = 'kitsune'): Veh
   for (const [k, f] of Object.entries(FIELDS) as [string, Field][]) {
     const x = Object.hasOwn(src, k) ? src[k] : undefined;
     if (f.kind === 'num') v[k] = Number((Math.round(n(x, f.min, f.max, f.def) / f.step) * f.step).toFixed(4));
+    else if (k === 'antilag' && typeof x === 'boolean') v[k] = x ? 2 : 0; // it used to be a plain switch
     else if (f.kind === 'opt') v[k] = Math.round(n(x, 0, f.options.length - 1, f.def));
     else if (f.kind === 'bool') v[k] = typeof x === 'boolean' ? x : f.def;
     else v[k] = typeof x === 'string' && HEX.test(x) ? x.toLowerCase() : f.def;
@@ -123,11 +147,11 @@ const vin = (id: number, x: number, y: number, scale: number, color: string, ext
 /** Factory show builds, matching the reference art: white/blue claws, purple/silver, white/black. */
 export function showBuild(car: CarId): VehicleBuild {
   const preset: Record<CarId, { v: Partial<BuildValues>; vinyls: Vinyl[] }> = {
-    raijin: { v: { paint: '#d6d7e4', frontBumper: 2, rearBumper: 2, skirts: 2, widebody: 1, spoiler: 3, hood: 1, exhaust: 1, rimF: 1, rimR: 1, sizeF: 18, sizeR: 19, dishR: 0.9, camberF: -4, camberR: -4, turbo: 1, antilag: true }, vinyls: [vin(1, 0.42, 0.5, 1.25, '#3a40c8'), vin(3, 0.72, 0.3, 0.8, '#3a40c8')] },
+    raijin: { v: { paint: '#d6d7e4', frontBumper: 2, rearBumper: 2, skirts: 2, widebody: 1, spoiler: 3, hood: 1, exhaust: 1, rimF: 1, rimR: 1, sizeF: 18, sizeR: 19, dishR: 0.9, camberF: -4, camberR: -4, turbo: 1, antilag: 2, alSound: 1 }, vinyls: [vin(1, 0.42, 0.5, 1.25, '#3a40c8'), vin(3, 0.72, 0.3, 0.8, '#3a40c8')] },
     falke: { v: { paint: '#d9d7d8', frontBumper: 1, rearBumper: 1, skirts: 1, spoiler: 2, exhaust: 2, rimF: 0, rimR: 0, headColor: '#ffe2a8', finish: 0 }, vinyls: [vin(1, 0.4, 0.48, 1.25, '#17171b')] },
     suzume: { v: { paint: '#4a12a0', frontBumper: 3, rearBumper: 1, skirts: 2, widebody: 1, spoiler: 2, rimF: 5, rimR: 5, finish: 3, pearl: '#b23cff', headColor: '#fff0cf' }, vinyls: [vin(1, 0.4, 0.5, 1.2, '#b9bcc8')] },
-    kitsune: { v: { paint: '#d11f2c', frontBumper: 3, rearBumper: 3, skirts: 3, widebody: 2, spoiler: 3, hood: 2, exhaust: 4, rimF: 1, rimR: 1, rimColor: '#e8b53a', camberF: -8, dishR: 1, headlights: 3, underglow: true, glowColor: '#ff3a1e', turbo: 1 }, vinyls: [vin(4, 0.45, 0.45, 1.2, '#f4f0e6'), vin(12, 0.6, 0.5, 0.7, '#f4f0e6', { text: '86' })] },
-    boreal: { v: { paint: '#1b3fa8', frontBumper: 1, rearBumper: 1, skirts: 1, widebody: 1, spoiler: 3, hood: 2, roof: 3, rimF: 4, rimR: 4, rimColor: '#d6a531', lipColor: '#d6a531', heightF: -0.01, heightR: -0.01, camberF: -2, camberR: -2, antilag: true }, vinyls: [vin(5, 0.35, 0.45, 1.1, '#ffd23a'), vin(11, 0.55, 0.72, 0.5, '#ffffff')] },
+    kitsune: { v: { paint: '#d11f2c', frontBumper: 3, rearBumper: 3, skirts: 3, widebody: 2, spoiler: 3, hood: 2, exhaust: 4, rimF: 1, rimR: 1, rimColor: '#e8b53a', camberF: -8, dishR: 1, headlights: 3, underglow: true, glowColor: '#ff3a1e', turbo: 1, valveSound: 3 }, vinyls: [vin(4, 0.45, 0.45, 1.2, '#f4f0e6'), vin(12, 0.6, 0.5, 0.7, '#f4f0e6', { text: '86' })] },
+    boreal: { v: { paint: '#1b3fa8', frontBumper: 1, rearBumper: 1, skirts: 1, widebody: 1, spoiler: 3, hood: 2, roof: 3, rimF: 4, rimR: 4, rimColor: '#d6a531', lipColor: '#d6a531', heightF: -0.01, heightR: -0.01, camberF: -2, camberR: -2, antilag: 2, alSound: 2, alRate: 13, valveSound: 3 }, vinyls: [vin(5, 0.35, 0.45, 1.1, '#ffd23a'), vin(11, 0.55, 0.72, 0.5, '#ffffff')] },
     stern: { v: { paint: '#101014', frontBumper: 1, rearBumper: 2, skirts: 1, spoiler: 1, exhaust: 3, rimF: 2, rimR: 2, sizeF: 19, sizeR: 19, finish: 0, headColor: '#fff0cf', underglow: true, glowColor: '#7a2cff', taillights: 2 }, vinyls: [vin(0, 0.5, 0.5, 1, '#8c1226', { face: 1 })] },
     tofu: { v: { paint: '#8f959f', frontBumper: 0, rearBumper: 0, skirts: 0, spoiler: 0, exhaust: 0, roof: 0, rimF: 7, rimR: 7, rimColor: '#b4b8c0', lipColor: '#c0c4cc', sizeF: 15, sizeR: 15, dishF: 0.1, dishR: 0.1, tyreWF: 195, tyreWR: 195, profile: 0.05, heightF: 0, heightR: 0, camberF: 0, camberR: 0, offsetF: 0, offsetR: 0, finish: 0, headColor: '#ffedc9' }, vinyls: [] },
     tsubame: { v: { paint: '#c3141f', frontBumper: 0, rearBumper: 0, skirts: 0, spoiler: 0, exhaust: 0, rimF: 6, rimR: 6, sizeF: 16, sizeR: 16, dishF: 0.15, dishR: 0.2, tyreWF: 205, tyreWR: 205, profile: 0.15, heightF: -0.025, heightR: -0.025, camberF: -1.5, camberR: -1.5, offsetF: 0.01, offsetR: 0.01, finish: 0 }, vinyls: [] },
@@ -152,24 +176,52 @@ export function randomBuild(car: CarId, seed: number): VehicleBuild {
   return sanitizeBuild({ car, v, vinyls });
 }
 
+/** One-click starting points. Everything they do not mention goes back to stock; looks are left alone. */
+export const SETUPS: { name: string; hint: string; v: Partial<BuildValues> }[] = [
+  { name: 'Factory', hint: 'As it left the plant', v: {} },
+  { name: 'Street', hint: 'Quicker, still polite', v: { engine: 1, ecu: 1, exhaustP: 1, turbo: 1, tires: 1, brakes: 1, susp: 1, trans: 1, valveSound: 2 } },
+  { name: 'Drift', hint: 'Lots of lock, locked diff', v: { engine: 2, ecu: 1, exhaustP: 2, exhaustNote: 2, turbo: 1, valveSound: 3, tires: 1, susp: 2, stiffness: 0.65, steerLock: 1.3, driftHelp: 1.2, diff: 2, finalDrive: 0.3, limiter: 2, brakeBias: -0.04 } },
+  { name: 'Grip', hint: 'Sticks and stops', v: { engine: 1, ecu: 2, exhaustP: 1, turbo: 1, tires: 3, susp: 3, stiffness: 0.7, brakes: 3, brakeBias: 0.02, weight: 2, trans: 2, gearSpread: 0.4, driftHelp: 0.7, diff: 1 } },
+  { name: 'Drag', hint: 'Monster turbo, long pull', v: { engine: 3, ecu: 3, exhaustP: 3, exhaustNote: 3, turbo: 3, boost: 1.8, spoolSound: 1, valveSound: 2, antilag: 1, alWhen: 2, tires: 3, trans: 3, finalDrive: -0.3, diff: 2, nitroKit: 2, weight: 3, launchRpm: 5500, revLimit: 0.05 } },
+  { name: 'Bang bang', hint: 'Wakes the whole street', v: { engine: 2, ecu: 3, exhaustP: 3, exhaustNote: 3, turbo: 2, boost: 1.4, spoolSound: 1, spoolVol: 1.6, valveSound: 3, valveVol: 1.5, antilag: 3, alSound: 1, alVol: 1.3, alRate: 15, alChaos: 0.6, alFrom: 0.35, alFlame: 1.6, limiter: 2, tires: 2, trans: 2 } },
+];
+export function applySetup(b: VehicleBuild, i: number): VehicleBuild {
+  const v: Record<string, unknown> = { ...b.v }; for (const [k, f] of Object.entries(FIELDS) as [string, Field][]) if ((TUNING as readonly string[]).includes(f.group)) v[k] = f.def;
+  return sanitizeBuild({ ...b, v: { ...v, ...SETUPS[i].v } });
+}
+
 /** Physics-facing numbers after upgrades. Computed identically on client and server. */
 export interface Tuning {
-  spec: CarSpec; torque: number; turboGain: number; spool: number; redline: number; final: number; shiftTime: number;
-  gripF: number; gripR: number; springHz: number; damping: number; brake: number; launchRpm: number; trackF: number; trackR: number; steerMax: number;
+  spec: CarSpec; mass: number; torque: number; turboGain: number; spool: number; redline: number; final: number; gears: number[]; shiftTime: number; limitHold: number;
+  gripF: number; gripR: number; springHz: number; damping: number; brakeF: number; brakeR: number; launchRpm: number; trackF: number; trackR: number; steerMax: number; frontSplit: number;
+  /** 0 open, 1 locked. */ diff: number; driftHelp: number; nitroTime: number; nitroForce: number;
+  /** Boost kept alive with the throttle shut (0 without anti-lag or without a turbo), and the share of the redline it starts from. */ alHold: number; alFrom: number; alLift: boolean; alLaunch: boolean;
 }
 export function tune(b: VehicleBuild): Tuning {
-  const s = CARS[b.car], v = s.voice.electric ? { ...b.v, turbo: 0, exhaustP: 0, trans: 0, antilag: false, finalDrive: 0, tyreWF: 225, tyreWR: 255 } : b.v;
-  const tyre = 1 + v.tires * 0.045;
-  const redline = s.redline + v.ecu * (s.voice.electric ? 480 : 150); // a scooter's controller is what limits its speed
+  const s = CARS[b.car], el = !!s.voice.electric, D = defaultValues(), v = el ? { ...b.v, ...Object.fromEntries((Object.keys(FIELDS) as FieldKey[]).filter((k) => (TUNING as readonly string[]).includes(FIELDS[k].group) && !fits(s.kind, k)).map((k) => [k, D[k]])), tyreWF: 225, tyreWR: 255 } as BuildValues : b.v;
+  const tyre = 1 + v.tires * 0.045, own = s.voice.turbo > 0, on = turboed(b), al = on ? v.antilag : 0;
+  const redline = (s.redline + v.ecu * (el ? 480 : 150)) * (1 + v.revLimit); // a scooter's controller is what limits its speed
+  const brake = s.brake * (1 + v.brakes * 0.08), bias = v.brakeBias;
   return {
-    spec: s, redline,
+    spec: s, redline, mass: s.mass * [1, 0.96, 0.91, 0.85][v.weight],
     torque: s.torque * (1 + v.engine * 0.08 + v.exhaustP * 0.03 + v.ecu * 0.03),
-    turboGain: s.turboGain + v.turbo * (s.voice.turbo > 0 ? 0.1 : 0.14),
-    spool: s.spool * (1 - v.turbo * 0.08) * (v.antilag ? 1.5 : 1),
-    final: s.final * (1 + v.finalDrive * 0.15), shiftTime: 0.24 - v.trans * 0.05,
+    // A bigger turbo and more pressure pull harder but take longer to arrive.
+    turboGain: (s.turboGain + [0, 0.1, 0.2, 0.32][v.turbo] * (own ? 1 : 1.4)) * (on ? 0.55 + 0.45 * v.boost : 1),
+    spool: (s.spool * [1, 1.1, 0.8, 0.58][v.turbo] * [1, 1.2, 1.4, 1.6][al]) / (on ? 0.75 + 0.25 * v.boost : 1),
+    final: s.final * (1 + v.finalDrive * 0.15), gears: s.gears.map((g) => s.gears[0] * (g / s.gears[0]) ** (1 - v.gearSpread * 0.15)), shiftTime: 0.24 - v.trans * 0.05, limitHold: [0.035, 0.07, 0.13][v.limiter],
     gripF: s.gripF * tyre * (1 + (v.tyreWF - 225) * 0.0004), gripR: s.gripR * tyre * (1 + (v.tyreWR - 255) * 0.0004),
     springHz: s.springHz * (0.85 + v.stiffness * 0.3 + v.susp * 0.04), damping: s.damping + v.susp * 0.04,
-    brake: s.brake * (1 + v.brakes * 0.08), launchRpm: Math.min(v.launchRpm, redline - 700),
-    trackF: s.track + v.offsetF * 2, trackR: s.track + v.offsetR * 2, steerMax: s.steerMax,
+    brakeF: brake * (0.34 + bias), brakeR: brake * (0.2 - bias), launchRpm: Math.max(s.idle, Math.min(v.launchRpm, redline - 700)),
+    trackF: s.track + v.offsetF * 2, trackR: s.track + v.offsetR * 2, steerMax: s.steerMax * v.steerLock, frontSplit: s.drive === 'AWD' ? clamp(s.frontSplit - v.split, 0.05, 0.75) : s.frontSplit,
+    diff: [0, 0.12, 0.6][v.diff], driftHelp: v.driftHelp, nitroTime: [4.5, 7.5, 2.8][v.nitroKit], nitroForce: [1, 0.68, 1.6][v.nitroKit],
+    alHold: [0, 0.4, 0.65, 0.9][al], alFrom: v.alFrom, alLift: v.alWhen !== 2, alLaunch: v.alWhen !== 1,
   };
+}
+
+/** What the garage shows about a build, from the same model the physics runs. Torque in Nm at the crank with the turbo fully awake. */
+export function dyno(t: Tuning) {
+  const c = t.spec.curve, el = !!t.spec.voice.electric, points: { rpm: number; nm: number; hp: number }[] = [];
+  for (let k = 0; k <= 48; k++) { const f = k / 48, x = f * (c.length - 1), i = Math.min(c.length - 2, x | 0), rpm = f * t.redline, boost = el ? 1 : clamp((f - 0.28) / 0.3, 0, 1), nm = t.torque * (c[i] + (c[i + 1] - c[i]) * (x - i)) * (1 + t.turboGain * boost * boost * (3 - 2 * boost)); points.push({ rpm, nm, hp: (nm * rpm) / 7121 }); }
+  const usable = points.filter((p) => p.rpm >= t.spec.idle);
+  return { points, hp: Math.max(...usable.map((p) => p.hp)), nm: Math.max(...usable.map((p) => p.nm)), /** seconds from no boost to 80% of it */ lag: Math.log(5) / (t.spool * 1.6), /** km/h at the redline in each gear */ speeds: t.gears.map((g) => (t.redline / 9.5493 / (g * t.final)) * t.spec.wheelRadius * 3.6) };
 }

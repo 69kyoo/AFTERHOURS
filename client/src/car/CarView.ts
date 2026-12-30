@@ -13,7 +13,7 @@ import { paintSkin, type Skin } from './skin.ts';
 import { buildCaliper, buildWheel } from './wheel.ts';
 
 /** What the renderer needs to know about a car this frame, whether it is ours or somebody else's. */
-export interface CarFrame { steer: number; rpm: number; speed: number; flags: number; comp: ArrayLike<number>; omega: ArrayLike<number>; dt: number; wet?: boolean; backfire?: number; /** Sideways lean in radians, scooters only: positive leans left. */ lean?: number; /** 0..1: how hard a raging engine shakes the body. */ shake?: number }
+export interface CarFrame { steer: number; rpm: number; speed: number; flags: number; comp: ArrayLike<number>; omega: ArrayLike<number>; dt: number; wet?: boolean; backfire?: number; /** Its colour. */ fire?: readonly number[]; /** Sideways lean in radians, scooters only: positive leans left. */ lean?: number; /** 0..1: how hard a raging engine shakes the body. */ shake?: number }
 
 /** Gloss, metal and flake of each paint finish, in the order of the garage list. */
 const FINISH = [[0.95, 0, 0], [0.9, 0.55, 0], [0.16, 0, 0], [0.95, 0.35, 0], [0.97, 0.8, 1]];
@@ -117,7 +117,7 @@ export class CarView {
     const m = this.chassis.matrixWorld, h = this.headCol, sz = sc ? 0.6 : 1, wet = f.wet !== false ? 1 : 0;
     if (on) for (const p of D.heads) glows.add(m, p, 0.55 * sz, h.r * 0.9, h.g * 0.9, h.b * 0.9, wet, 1);
     const t = (on ? 0.3 : 0) + this.brakeK * 0.9; if (t > 0.05) for (const p of D.tails) glows.add(m, p, (0.34 + this.brakeK * 0.2) * sz, t, t * 0.04, t * 0.06, wet, -1);
-    if (f.backfire) for (const p of D.exhausts) glows.add(m, p, 0.8 * f.backfire, 1.4 * f.backfire, 0.6 * f.backfire, 0.2 * f.backfire, wet, 0);
+    if (f.backfire) for (const p of D.exhausts) { const c = f.fire ?? [2.6, 1.1, 0.35], q = 0.54 * f.backfire; glows.add(m, p, 0.8 * f.backfire, c[0] * q, c[1] * q, c[2] * q, wet, 0); }
   }
   /** Scooter: two wheels on the centre line, bars that turn, arms that follow the hubs, everything leaning about the tyre contact. */
   private ride(f: CarFrame) {

@@ -8,6 +8,8 @@ There are fifteen vehicles: Nissan Skyline GT-R, BMW 328i, Honda Civic Type R, N
 
 The Passat has a trick: hold **R** while it stands still (or use “Hold to rev” in the garage) and the engine goes wild, with bangs, flames, soot and a screaming turbo.
 
+Tuning goes deep: engine, turbo, anti-lag, gears and handling each have their own page, with a dyno that runs along its curve while you rev. There are six turbo spools, six dump valves, four exhaust notes and five anti-lag bangs to pick from, and you set how fast, how evenly, how loud and with what flames the anti-lag fires. Six ready-made setups get you started.
+
 This is an unofficial fan project. The models and the drawings of badges and liveries are our own, but the names, logos and liveries are trademarks of their owners, who are not connected with this game and have not approved it. No licence to them is given here.
 
 ## Run it
@@ -75,7 +77,7 @@ All keys can be changed in Settings, Controls.
 | Left Shift | Nitro | 1 to 5 | Emotes, on foot |
 | G (hold, release) | Launch control | Tab | Players |
 | F | Purge nitro | P / F2 | Photo mode / screenshot |
-| R | Rev | M | Next track |
+| R | Rev, also in the garage | M | Next track |
 | H / L | Horn / lights | F3 | Performance overlay |
 | Backspace | Back on the road | Esc | Pause |
 
@@ -86,7 +88,7 @@ On foot, use the same keys to walk, Shift to run, and the mouse to look. Gamepad
 | Command | What it does |
 | --- | --- |
 | `npm test` | Physics, tuning, audio, server, networking and performance-budget tests |
-| `npm run test:browser` | Builds, then drives real Chrome or Edge windows through every screen, four-player multiplayer, saving, accounts, offline play, the garage cameras and crash cinematics |
+| `npm run test:browser` | Builds, then drives real Chrome or Edge windows through every screen, four-player multiplayer, saving, accounts, offline play, tuning and anti-lag, the garage cameras and crash cinematics |
 | `npm run perf` | Measures the production build, including a 16-player room. See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) |
 | `npx tsx tools/bots.ts <roomId> 15` | Fills a street with drifting bots |
 

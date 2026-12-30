@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BANGS, NOTES, SPOOLS, VALVES } from '@shared/build.ts';
 import { CAR_IDS, CARS, type CarId } from '@shared/cars.ts';
 import { CarVoice, REST_PARAMS, type VoiceParams } from '../client/src/audio/dsp.ts';
 const SR = 32000;
@@ -38,6 +39,20 @@ describe('engine synthesis', () => {
   });
   it('a bang shakes the floor only while it rages', () => {
     const low = (rage: number) => { const { v } = run('arany', { rpm: 3000, throttle: 1, rage }); const a = new Float32Array(SR * 0.12), b = new Float32Array(SR * 0.12); v.render(a); v.pop(1); v.render(b); const E = (o: Float32Array) => { let e = 0; for (let f = 34; f < 90; f += 4) e += mag(o, f) ** 2; return Math.sqrt(e); }; return E(b) - E(a); }; expect(low(1)).toBeGreaterThan(Math.abs(low(0)) + 0.1);
+  });
+  const lift = (id: CarId, p: Partial<VoiceParams>, sec = 1) => { const { v } = run(id, { rpm: 5000, throttle: 1, boost: 0.9, ...p }); v.p.throttle = 0; v.p.boost = 0; const o = new Float32Array(SR * sec); v.render(o); return o; }, differ = (P: number[][]) => { let least = 9; for (let i = 0; i < P.length; i++) for (let j = 0; j < i; j++) least = Math.min(least, Math.sqrt(P[i].reduce((s, x, k) => s + (x - P[j][k]) ** 2, 0) / P[i].length)); return least; };
+  it('six spools, six dump valves, four exhaust notes and five bangs all sound different, and none clips', () => {
+    const all: Float32Array[] = [], P = (o: Float32Array) => { all.push(o); return print(o); };
+    // The spool alone: the same run with it turned down, subtracted. Its narrow tones slip between the bands of a full-mix fingerprint.
+    const spool = (spool: number) => { const on = run('kitsune', { rpm: 5000, throttle: 1, boost: 0.9, spool }, 0.4).o, off = run('kitsune', { rpm: 5000, throttle: 1, boost: 0.9, spool, spoolVol: 0 }, 0.4).o; all.push(on); return [on.map((x, i) => x - off[i]), off] as const; }, S = SPOOLS.map((_, i) => spool(i));
+    expect(differ(S.map(([x]) => print(x))), 'spools').toBeGreaterThan(0.2); S.forEach(([x, off], i) => { if (i) expect(rms(x), SPOOLS[i]).toBeGreaterThan(rms(off) * 0.08); });
+    expect(differ(VALVES.map((_, valve) => P(lift('kitsune', { valve, rpm: 1200 }, 0.5)))), 'valves').toBeGreaterThan(0.05);
+    expect(differ(NOTES.map((_, note) => P(run('kitsune', { rpm: 5000, throttle: 1, note }, 0.4).o))), 'notes').toBeGreaterThan(0.05);
+    expect(differ(BANGS.map((_, i) => { const { v } = run('kitsune', { rpm: 900 }); v.pop(1, i + 1); const o = new Float32Array(SR * 0.3); v.render(o); return P(o); })), 'bangs').toBeGreaterThan(0.05);
+    for (const spool of [1, 3, 5]) all.push(run('arany', { rpm: 4300, throttle: 1, boost: 1, rage: 1, spool, spoolVol: 2, turbo: 3, exhaust: 3, note: 3 }, 0.3).o); for (const o of all) expect(o.reduce((m, x) => Math.max(m, Math.abs(x)), 0)).toBeLessThanOrEqual(1);
+  });
+  it('a turbo kit gives a car without a turbo a spool and a dump valve; the volume sliders work', () => {
+    const hi = (o: Float32Array) => { let e = 0; for (let f = 1400; f < 6000; f *= 1.02) e += mag(o, f) ** 2; return Math.sqrt(e); }; const on = { turbo: 1, valve: 2, rpm: 1500 }; expect(hi(lift('falke', on, 0.4))).toBeGreaterThan(hi(lift('falke', { ...on, turbo: 0 }, 0.4)) * 1.5); expect(hi(lift('falke', { ...on, valveVol: 2 }, 0.4))).toBeGreaterThan(hi(lift('falke', { ...on, valveVol: 0 }, 0.4)) * 1.8);
   });
   it('is cheap enough for a full street', () => { const v = new CarVoice(48000, CARS.stern.voice); Object.assign(v.p, { rpm: 6000, throttle: 1, skid: 1, speed: 30 }); const o = new Float32Array(48000); v.render(o); const t = performance.now(); v.render(o); expect(performance.now() - t).toBeLessThan(80); });
 });

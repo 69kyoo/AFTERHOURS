@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { showBuild, tune } from '@shared/build.ts';
+import { applySetup, sanitizeBuild, SETUPS, showBuild, tune } from '@shared/build.ts';
 import { CAR_IDS, CARS, type CarId } from '@shared/cars.ts';
 import { BTN, DT, NO_INPUT, type Input } from '@shared/sim/input.ts';
 import { DriftScorer, PlayerSim, STATE_FLOATS, tick } from '@shared/sim/player.ts';
@@ -46,6 +46,14 @@ describe('vehicle physics', () => {
   });
   it('the Passat builds real boost while it is revved at a standstill', () => {
     const a = pad('arany'); let top = 0; a.run(2.5, () => ({ buttons: BTN.REV }), () => { top = Math.max(top, a.car.s[S.BOOST]); }); expect(top).toBeGreaterThan(0.6); expect(a.car.speed).toBeLessThan(0.5);
+  });
+  it('anti-lag keeps the boost up with the throttle shut, but only when it is fitted, above its threshold and on a turbo car', () => {
+    const lift = (id: CarId, v: Record<string, unknown>, rest = 0.45) => { const p = pad(id), b = showBuild(id); p.car.setTuning(tune(sanitizeBuild({ ...b, v: { ...b.v, ...v } }))); p.run(4, () => ({ throttle: 1 })); p.run(rest, () => ({})); return p.car; };
+    expect(lift('kitsune', { antilag: 0 }).s[S.BOOST]).toBeLessThan(0.15); expect(lift('kitsune', { antilag: 3, alFrom: 0.25 }).s[S.BOOST]).toBeGreaterThan(0.75); expect(lift('kitsune', { antilag: 3, alWhen: 2 }).s[S.BOOST]).toBeLessThan(0.15); expect(lift('falke', { antilag: 3, alFrom: 0.25 }).s[S.BOOST]).toBeLessThan(0.15);
+    expect(lift('kitsune', { antilag: 3, alFrom: 0.25 }, 1.2).speed).toBeGreaterThan(lift('kitsune', { antilag: 0 }, 1.2).speed); // and brakes less on a closed throttle
+  });
+  it.each(SETUPS.map((s, i) => [s.name, i] as const))('the %s setup drives straight, stays on its wheels and can still drift', (_n, i) => {
+    for (const id of ['kitsune', 'raijin', 'suzume', 'gls'] as CarId[]) { const { car, run } = pad(id); car.setTuning(tune(applySetup(showBuild(id), i))); run(9, () => ({ throttle: 1 })); expect(Math.abs(car.driftAngle), id).toBeLessThan(0.06); expect(car.speed, id).toBeGreaterThan(25); run(5, () => ({ brake: car.forwardSpeed > 0.8 ? 1 : 0 })); run(5, () => ({ throttle: car.speed < 20 ? 1 : 0.1 })); let max = 0, up = 1; run(0.5, () => ({ throttle: 1, steer: 1, buttons: BTN.HANDBRAKE })); run(2.5, () => { const b = car.driftAngle * 57.3; return { throttle: 1, steer: b < 24 ? 1 : b > 42 ? -1 : 0 }; }, () => { max = Math.max(max, Math.abs(car.driftAngle * 57.3)); const q = car.body.rotation(); up = Math.min(up, 1 - 2 * (q.x * q.x + q.z * q.z)); }); expect(max, id).toBeGreaterThan(15); expect(max, id).toBeLessThan(100); expect(up, id).toBeGreaterThan(0.7); }
   });
   it('nitro drains and pushes; purge drains without pushing', () => {
     const a = pad('falke'); a.run(3, () => ({ throttle: 1, buttons: BTN.NITRO })); const b = pad('falke'); b.run(3, () => ({ throttle: 1 }));
