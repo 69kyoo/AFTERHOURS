@@ -3,20 +3,25 @@ import type { VehicleBuild } from '@shared/build.ts';
 import { CARS } from '@shared/cars.ts';
 import { clamp, lerp, smoothstep } from '@shared/math.ts';
 import { Geo, type V3 } from '../render/geo.ts';
+import { ATLAS, REGION, SIDE_H, SWATCH } from './atlas.ts';
 import { addBadges } from './badges.ts';
+import type { BoxSurface } from './boxy.ts';
+import { fitKit, fitTip, type Kit, type Surface } from './kit.ts';
+import { hasParts, stamp } from './parts.ts';
 import { fineCabin, fineDetails, fineRoof, fineSeats, fineShape } from './passat.ts';
 import { GRILLE, LAMPS, MOUTH, SHAPES, TAILS, type ShapeId } from './shapes.ts';
 
-/** Skin atlas layout (1024 px square), shared by the geometry's UVs and the painter in skin.ts. */
-export const ATLAS = 1024, SIDE_H = 1.1;
-export const REGION = { left: [0, 0, 1024, 256], right: [0, 256, 1024, 256], top: [0, 512, 1024, 256], front: [0, 768, 512, 192], rear: [512, 768, 512, 192] } as const;
-export const SWATCH = { paint: 0, paint2: 1, black: 2, chrome: 3, carbon: 4, dark: 5, red: 6, grey: 7, neon: 8, roof: 9 } as const;
+export { ATLAS, REGION, SIDE_H, SWATCH };
 const sw = (k: keyof typeof SWATCH): [number, number] => [(SWATCH[k] * 64 + 32) / ATLAS, 1 - 992 / ATLAS];
 
 export interface BodyDims { z0: number; z1: number; w: number; length: number; axF: number; axR: number; exhausts: V3[]; heads: V3[]; tails: V3[]; purge: V3[]; roofY: number; driver: V3; hood: V3; /** Steering wheel centre, tilt and size when it is not the car default. */ helm?: { at: V3; tilt: number; size: number } }
 
+/** Meshes before they are packed for the graphics card, with the parts that open kept apart. Normals are done. */
+export interface RawBody { shell: Geo; glass: Geo; lights: Geo; interior: Geo | null; dims: BodyDims; kit: Kit | null; surf: Surface | null; /** Vans and buses. */ box?: BoxSurface }
+export const pack = (r: RawBody) => { const s = r.shell; if (r.kit) for (const k of Object.values(r.kit)) s.append(k); return { shell: s.build(), glass: r.glass.build(), lights: r.lights.build(), interior: r.interior?.build() ?? null, dims: r.dims }; };
 /** Builds the painted shell, the glass and the interior for a build. `lod` 0 is the hero mesh, 2 is for the far end of the street. */
-export function buildBody(b: VehicleBuild, lod: 0 | 1 | 2) {
+export const buildBody = (b: VehicleBuild, lod: 0 | 1 | 2) => pack(rawBody(b, lod));
+export function rawBody(b: VehicleBuild, lod: 0 | 1 | 2): RawBody {
   const spec = CARS[b.car], sh = SHAPES[b.car as ShapeId], v = b.v, wb = spec.wheelbase, R = spec.wheelRadius;
   const zf = wb / 2 + sh.ohF, zr = -wb / 2 - sh.ohR, w = spec.width / 2, L = zf - zr;
   const kitF = v.frontBumper, kitR = v.rearBumper;
@@ -147,7 +152,10 @@ export function buildBody(b: VehicleBuild, lod: 0 | 1 | 2) {
   }
 
   // --- Bolt-ons ----------------------------------------------------------------------------------------------------
-  const exhausts: V3[] = [], hi = lod < 2;
+  const roofTop = (z: number) => F ? fineRoof(0, z) : roofEdge + 0.045 + (0.022 + arch) * Math.sin(Math.PI * clamp((z - sh.roofR) / (sh.roofF - sh.roofR), 0, 1));
+  const surf: Surface = { b, sh, wb, w, zf, zr, Ra, R, sill, bF, bR, fine: !!F, ysh, sideX, xsh, warp, tOf, topY, halfW, roofTop, beltX, wr, on: F?.on };
+  // Up close every bolt-on is a model from the part library; further away the plain shapes below do.
+  const K = lod === 0 && hasParts() ? fitKit(surf) : null, exhausts: V3[] = [], hi = lod < 2 && !K;
   const lipStrip = (front: boolean, y0: number, y1: number, out: number, s: keyof typeof SWATCH) => {
     paint('#ffffff', s === 'paint' ? 1 : 0.5, s); const z = front ? zf : zr, d = front ? 1 : -1, n = A.length - 1;
     const pt = (i: number, o: number, y: number): V3 => { const a = A[i], ab = Math.abs(a); return [a * (sideX(z, front ? bF + 0.02 : bR + 0.03) + o * 0.5), y, warp(z, ab, 0.12) + d * o]; };
@@ -177,7 +185,7 @@ export function buildBody(b: VehicleBuild, lod: 0 | 1 | 2) {
     if (lod === 0) { paint('#ffffff', 1, 'chrome'); for (let i = 1; i < n; i += 2) { const q = pt(i, 0.02, 0.1); g.box(q[0], q[1], q[2], 0.014, 0.02, 0.02); } }
   }
   // Mirrors
-  if (lod < 2) for (const s of [1, -1]) {
+  if (hi) for (const s of [1, -1]) {
     const z = sh.cowlZ - 0.1, x = beltX(z), y = ysh(z) + 0.1; paint('#ffffff', 1, v.mirrors === 2 ? 'carbon' : F ? 'chrome' : 'paint');
     if (v.mirrors === 1) g.box(s * (x + 0.11), y + 0.01, z + 0.02, 0.2, 0.085, 0.13, 0.75); else if (lod) g.box(s * (x + 0.1), y, z, 0.18, 0.115, 0.1, 0.82); else g.grid(12, 5, (i, j) => { const th = (i / 12) * 6.2832, k = Math.cos((j / 5) * Math.PI * 0.5) ** 0.45, sq = (q: number) => Math.sign(q) * Math.abs(q) ** 0.6; return [s * (x + 0.1 + sq(Math.cos(th)) * 0.092 * k), y + sq(Math.sin(th)) * 0.06 * k, z - 0.05 + Math.sin((j / 5) * Math.PI * 0.5) * 0.12]; }, s > 0);
     paint('#ffffff', 0.3, 'black'); g.box(s * (x + 0.02), y - 0.05, z + 0.01, 0.1, 0.03, 0.05); paint('#ffffff', 1, 'chrome'); g.quad([s * (x + 0.17), y - 0.04, z - 0.056], [s * (x + 0.03), y - 0.04, z - 0.056], [s * (x + 0.03), y + 0.04, z - 0.056], [s * (x + 0.17), y + 0.04, z - 0.056]); if (s < 0) g.idx.push(...g.idx.slice(-6).reverse());
@@ -185,9 +193,8 @@ export function buildBody(b: VehicleBuild, lod: 0 | 1 | 2) {
   // Hood and roof
   const hoodAt = (z: number, a = 0) => topY(z, a);
   if (hi && v.hood === 2) { paint(); const z = lerp(sh.cowlZ, zf, 0.38), y = hoodAt(z); g.grid(4, 4, (i, j) => { const a = i / 2 - 1, q = j / 4; return [a * lerp(0.17, 0.27, q), y + 0.02 + (1 - a ** 4) * lerp(0.115, 0.0, q) + (q > 0 ? 0 : 0), z + 0.2 - q * 0.62]; }); paint('#ffffff', 0, 'dark'); g.quad([-0.165, y - 0.01, z + 0.2], [0.165, y - 0.01, z + 0.2], [0.15, y + 0.125, z + 0.195], [-0.15, y + 0.125, z + 0.195]); }
-  if (hi) addBadges(g, b.car, w, (front, x, y, off) => { if (F) return F.on(front, x, y, off + 0.002); const z = front ? zf : zr; return [x, y, warp(z, Math.abs(x) / sideX(z, y), tOf(y, z)) + (front ? off : -off)]; }, v.badge === 1);
-  const roofTop = (z: number) => F ? fineRoof(0, z) : roofEdge + 0.045 + (0.022 + arch) * Math.sin(Math.PI * clamp((z - sh.roofR) / (sh.roofF - sh.roofR), 0, 1));
-  if (hi && sh.rails && v.roof !== 2) for (const s of [1, -1]) { paint('#ffffff', 0.4, 'black'); const x = s * wr * 0.9, n = 6, za = sh.roofF - 0.12, zb = sh.roofR + 0.08, P = (i: number): V3 => [x, roofTop(lerp(za, zb, i / n)) - 0.03 + 0.075 * Math.min(1, Math.sin((i / n) * Math.PI) * 2.4), lerp(za, zb, i / n)]; for (let i = 0; i < n; i++) g.tube(P(i), P(i + 1), 0.016, 0.016, 6, false); }
+  if (lod < 2) addBadges(g, b.car, w, (front, x, y, off) => { if (F) return F.on(front, x, y, off + 0.002); const z = front ? zf : zr; return [x, y, warp(z, Math.abs(x) / sideX(z, y), tOf(y, z)) + (front ? off : -off)]; }, v.badge === 1);
+  if (lod < 2 && sh.rails && v.roof !== 2) for (const s of [1, -1]) { paint('#ffffff', 0.4, 'black'); const x = s * wr * 0.9, n = 6, za = sh.roofF - 0.12, zb = sh.roofR + 0.08, P = (i: number): V3 => [x, roofTop(lerp(za, zb, i / n)) - 0.03 + 0.075 * Math.min(1, Math.sin((i / n) * Math.PI) * 2.4), lerp(za, zb, i / n)]; for (let i = 0; i < n; i++) g.tube(P(i), P(i + 1), 0.016, 0.016, 6, false); }
   if (hi && v.roof === 1) { paint(); const z = sh.roofF - 0.16; g.box(0, roofTop(z) + 0.035, z, 0.3, 0.075, 0.32, 0.8); paint('#ffffff', 0, 'dark'); g.box(0, roofTop(z) + 0.034, z + 0.15, 0.24, 0.05, 0.03); }
   if (hi && v.roof === 2) { paint('#ffffff', 0.3, 'black'); for (const x of [-0.42, 0.42]) { g.tube([x, roofTop(sh.roofF) + 0.07, sh.roofF - 0.05], [x, roofTop(sh.roofR) + 0.07, sh.roofR + 0.05], 0.014, 0.014, 6); for (const q of [0.1, 0.9]) { const z = lerp(sh.roofF, sh.roofR, q); g.box(x, roofTop(z) + 0.03, z, 0.03, 0.08, 0.05); } } for (let i = 0; i < 6; i++) { const z = lerp(sh.roofF - 0.1, sh.roofR + 0.1, i / 5); g.tube([-0.42, roofTop(z) + 0.08, z], [0.42, roofTop(z) + 0.08, z], 0.01, 0.01, 5, false); } }
   if (hi && v.roof === 3) { paint('#ffffff', 0.4, 'black'); for (let i = -3; i <= 3; i++) g.box(i * 0.125, roofTop(sh.roofR) + 0.025, sh.roofR + 0.05, 0.012, 0.055, 0.09, 0.6); }
@@ -196,15 +203,17 @@ export function buildBody(b: VehicleBuild, lod: 0 | 1 | 2) {
   const blade = (y: number, z: number, wd: number, ch: number, s: keyof typeof SWATCH, end: number) => { paint('#ffffff', 1, s); g.grid(6, 1, (i, j) => [((i / 6) * 2 - 1) * wd / 2, y + (j ? 0.045 : 0) + 0.012, z + (j ? -ch / 2 : ch / 2)], false); g.grid(6, 1, (i, j) => [((i / 6) * 2 - 1) * wd / 2, y + (j ? 0.028 : -0.006), z + (j ? -ch / 2 : ch / 2)], true); g.quad([-wd / 2, y + 0.028, z - ch / 2], [-wd / 2, y + 0.057, z - ch / 2], [wd / 2, y + 0.057, z - ch / 2], [wd / 2, y + 0.028, z - ch / 2]); g.quad([wd / 2, y - 0.006, z + ch / 2], [wd / 2, y + 0.012, z + ch / 2], [-wd / 2, y + 0.012, z + ch / 2], [-wd / 2, y - 0.006, z + ch / 2]); if (end) for (const s2 of [1, -1]) g.box(s2 * wd / 2, y + 0.02, z - 0.01, 0.012, end, ch * 1.2); };
   const post = (x: number, y0: number, y1: number, z: number, s: keyof typeof SWATCH = 'black') => { paint('#ffffff', 0.5, s); g.box(x, (y0 + y1) / 2, z, 0.022, y1 - y0, 0.1); };
   const hatch = sh.hatch === true, sy = hatch ? roofTop(sh.roofR) + 0.015 : deck, sz = hatch ? sh.roofR - 0.06 : dz;
+  if (!K) {
   if (v.spoiler === 1) { paint(); g.grid(8, 2, (i, j) => { const a = i / 4 - 1, z0 = hatch ? sh.roofR + 0.05 : zr + 0.3, z1 = hatch ? sh.roofR - 0.17 : zr + 0.0, x = a * (hatch ? wr * 0.9 : halfW(zr) * 0.93), q = j / 2; return [x, (hatch ? roofTop(sh.roofR) - 0.045 * a * a : topY(zr + 0.2, Math.abs(a))) + 0.004 + q * q * (hatch ? 0.012 : 0.075), lerp(z0, z1, q) + (hatch ? 0 : sh.roundR * Math.abs(a) ** 3.2 * q)]; }, false); }
   if (v.spoiler === 2) { const y = sy + (hatch ? 0.07 : 0.15); for (const x of [-0.5, 0.5]) post(x, sy - 0.03, y + 0.01, sz, 'paint'); blade(y, sz, hatch ? 1.12 : wingW * 0.92, 0.17, 'paint', 0.05); }
   if (v.spoiler === 3) { const y = sy + 0.27; for (const x of [-0.44, 0.44]) post(x, sy - 0.03, y, sz + 0.02); blade(y, sz - 0.04, wingW, 0.27, 'carbon', 0.17); }
   if (v.spoiler === 4) { for (const x of [-0.5, 0.5]) post(x, sy - 0.03, sy + 0.32, sz, 'paint'); blade(sy + 0.12, sz, wingW * 0.88, 0.17, 'paint', 0); blade(sy + 0.31, sz - 0.03, wingW * 0.95, 0.2, 'paint', 0.1); }
   if (v.spoiler === 5) { const y = sy + 0.33; for (const x of [-0.4, 0.4]) { paint('#ffffff', 0.5, 'black'); g.box(x, sy + 0.17, sz + 0.13, 0.02, 0.42, 0.05); g.box(x, y + 0.06, sz + 0.04, 0.02, 0.05, 0.22); } blade(y - 0.02, sz - 0.05, wingW * 1.04, 0.29, 'carbon', 0.22); }
+  }
   // Exhaust tips
   const tip = (x: number, y: number, z: number, r: number, side = 0) => {
     paint('#ffffff', 1, 'chrome'); const e: V3 = side ? [x + side * 0.1, y, z] : [x, y, z - 0.09], s: V3 = side ? [x - side * 0.12, y, z] : [x, y, z + 0.16];
-    if (hi) { g.tube(s, e, r, r * 1.06, lod ? 8 : 12, false); paint('#ffffff', 0, 'dark'); g.tube(e, s, r * 0.86, r * 0.8, lod ? 8 : 12, false); const f: V3 = side ? [x - side * 0.02, y, z] : [x, y, z + 0.02]; g.tube(f, [f[0] + (side ? side * 0.001 : 0), f[1], f[2] - (side ? 0 : 0.001)], r * 0.86, r * 0.86, 8); }
+    if (K) fitTip(K.fixed, v.exhaust, e, side); else if (hi) { g.tube(s, e, r, r * 1.06, lod ? 8 : 12, false); paint('#ffffff', 0, 'dark'); g.tube(e, s, r * 0.86, r * 0.8, lod ? 8 : 12, false); const f: V3 = side ? [x - side * 0.02, y, z] : [x, y, z + 0.02]; g.tube(f, [f[0] + (side ? side * 0.001 : 0), f[1], f[2] - (side ? 0 : 0.001)], r * 0.86, r * 0.86, 8); }
     exhausts.push(e);
   };
   const ey = bR + (F ? 0 : 0.055), ez = zr + (F ? 0.12 : 0.05);
@@ -223,16 +232,18 @@ export function buildBody(b: VehicleBuild, lod: 0 | 1 | 2) {
     for (const x of [0.43, 0.27]) dial(x, sh.cowlY - 0.02, z1 - 0.402, 0.045, '#e9e2c8'); dial(-0.02, sh.cowlY + 0.03, z1 - 0.36, 0.03, '#e9e2c8'); dial(0.06, sh.cowlY + 0.03, z1 - 0.36, 0.03, '#e9e2c8');
     I('#0c0c10', 0.8); inn.box(0, sh.cowlY - 0.13, zd, 0.22, 0.06, 0.012); I('#4fd0ff', 0.2); inn.box(0.01, sh.cowlY - 0.125, zd - 0.007, 0.12, 0.022, 0.003); I('#101015'); for (const x of [-0.08, 0.08, -0.6]) inn.box(x, sh.cowlY - 0.055, zd, 0.12, 0.05, 0.012); I('#c9ccd4', 0.9); for (const x of [-0.06, 0, 0.06]) inn.box(x, sh.cowlY - 0.2, zd - 0.006, 0.026, 0.026, 0.02);
     I('#c9ccd4', 0.9); inn.tube([0, 0.54, z1 - 0.72], [0.01, 0.7, z1 - 0.75], 0.009, 0.007, 6, false); I('#e8e8ee', 0.9); inn.box(0.01, 0.715, z1 - 0.752, 0.042, 0.042, 0.042, 0.8);
-    if (F) fineSeats(inn, driver, wi); else for (const x of [0.35, -0.35]) { I(sh.seats ?? '#2a2030'); const zc = driver[2] + 0.12; inn.box(x, 0.46, zc, 0.46, 0.15, 0.5); inn.place(x, 0.8, zc - 0.3, -0.24); inn.box(0, 0, 0, 0.44, 0.66, 0.13, 0.82); inn.box(0, 0.38, 0, 0.24, 0.16, 0.1); I(sh.seats ? '#9a8866' : '#8c1a2c'); inn.box(0, 0.05, 0.066, 0.16, 0.5, 0.012); inn.unplace(); }
+    if (F) fineSeats(inn, driver, wi); else if (K) for (const x of [0.35, -0.35]) { const zc = driver[2] + 0.12; for (const s of [1, -1]) { I('#1a1a20', 0.5); inn.box(x + s * 0.17, 0.37, zc, 0.03, 0.05, 0.46); } } else for (const x of [0.35, -0.35]) { I(sh.seats ?? '#2a2030'); const zc = driver[2] + 0.12; inn.box(x, 0.46, zc, 0.46, 0.15, 0.5); inn.place(x, 0.8, zc - 0.3, -0.24); inn.box(0, 0, 0, 0.44, 0.66, 0.13, 0.82); inn.box(0, 0.38, 0, 0.24, 0.16, 0.1); I(sh.seats ? '#9a8866' : '#8c1a2c'); inn.box(0, 0.05, 0.066, 0.16, 0.5, 0.012); inn.unplace(); }
     if (kitR === 3 || v.susp >= 2) { I('#c22436', 0.7); const zc = lerp(sh.roofF, sh.roofR, 0.8), yT = sh.roofY - 0.1; for (const s of [1, -1]) { inn.tube([s * wi * 0.86, 0.34, zc], [s * wr * 0.84, yT, zc], 0.02, 0.02, 6); inn.tube([s * wr * 0.84, yT, zc], [s * wi * 0.7, 0.8, sh.deckZ + 0.25], 0.018, 0.018, 6); } inn.tube([-wr * 0.84, yT, zc], [wr * 0.84, yT, zc], 0.02, 0.02, 6); inn.tube([wi * 0.86, 0.36, zc], [-wr * 0.84, yT, zc], 0.018, 0.018, 6); }
   }
 
+  g.normals(38); glass.normals(50); lights.normals(50); if (lod === 0) inn.normals(30);
+  if (K && !F) for (const x of [0.35, -0.35]) stamp(inn, `seat_${kitR === 3 || v.susp >= 2 ? 1 : 0}`, { map: (X, Y, Z) => [x + X, 0.465 + Y, driver[2] + 0.12 + Z], look: { cloth: { hex: sh.seats ?? '#2a2030', gloss: 0.15 }, cloth2: { hex: sh.seats ? '#9a8866' : '#8c1a2c', gloss: 0.15 } } });
   const hy = lerp(bF, ysh(zf), 0.76), ty = lerp(bR, ysh(zr), 0.74), zh = warp(zf, 0.72, 0.76), zt = warp(zr, 0.74, 0.74);
   const dims: BodyDims = {
     z0: zr, z1: zf, w, length: L, axF: wb / 2, axR: -wb / 2, exhausts, heads: lampAt?.heads ?? [[w * 0.7, hy, zh + 0.02], [-w * 0.7, hy, zh + 0.02]], tails: lampAt?.tails ?? [[w * 0.72, ty, zt - 0.02], [-w * 0.72, ty, zt - 0.02]],
     purge: [[w * 0.62, sh.cowlY + 0.02, sh.cowlZ + 0.2], [-w * 0.62, sh.cowlY + 0.02, sh.cowlZ + 0.2]], roofY: sh.roofY, driver, hood: [0, sh.cowlY + 0.2, sh.cowlZ + 0.25],
   };
-  return { shell: g.build(38), glass: glass.build(50), lights: lights.build(50), interior: lod === 0 ? inn.build(30) : null, dims };
+  return { shell: g, glass, lights, interior: lod === 0 ? inn : null, dims, kit: K, surf };
 }
 export function steeringWheel(): THREE.BufferGeometry {
   const g = new Geo(); g.color('#34343e', 0.4); const n = 20, r = 0.17;

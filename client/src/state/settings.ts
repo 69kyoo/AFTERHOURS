@@ -11,7 +11,7 @@ export const PRESETS: Record<Tier, Preset> = {
 export const ACTIONS = {
   throttle: ['Accelerate / walk forward', 'KeyW'], brake: ['Brake / reverse / walk back', 'KeyS'], left: ['Steer left', 'KeyA'], right: ['Steer right', 'KeyD'],
   handbrake: ['Handbrake / jump', 'Space'], nitro: ['Nitro / run', 'ShiftLeft'], use: ['Get in / get out', 'KeyE'], rev: ['Rev engine', 'KeyR'], purge: ['Purge nitrous', 'KeyF'],
-  camera: ['Change camera', 'KeyC'], launch: ['Launch control (hold, release)', 'KeyG'], horn: ['Horn', 'KeyH'], lights: ['Headlights', 'KeyL'], reset: ['Put car back on the road', 'Backspace'], shop: ['Enter tuning shop', 'KeyV'],
+  camera: ['Change camera', 'KeyC'], launch: ['Launch control (hold, release)', 'KeyG'], horn: ['Horn', 'KeyH'], lights: ['Headlights', 'KeyL'], reset: ['Put car back on the road', 'Backspace'], shop: ['Enter tuning shop', 'KeyV'], open: ['Open doors, bonnet and boot', 'KeyO'],
   emote1: ['Wave', 'Digit1'], emote2: ['Hype', 'Digit2'], emote3: ['Point', 'Digit3'], emote4: ['Dance', 'Digit4'], emote5: ['Respect', 'Digit5'],
   players: ['Player list', 'Tab'], photo: ['Photo mode', 'KeyP'], shot: ['Save screenshot', 'F2'], perf: ['Performance overlay', 'F3'], music: ['Next track', 'KeyM'], pause: ['Pause', 'Escape'],
 } as const;

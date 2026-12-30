@@ -16,7 +16,7 @@ function Hud() {
     <div data-h="drift" className="drift"><b data-h="points" /><span data-h="combo" /><em data-h="angle" /><i><u data-h="grace" /></i></div>
     <div data-h="prompt" className="prompt"><kbd data-h="pkey" /><span data-h="ptext" /></div>
     <div data-h="cluster" className="cluster"><canvas data-h="gauge" width={1240} height={208} /><div><b data-h="speed" /><span data-h="unit" /></div></div>
-    {help && <div className="help"><p><K a="throttle" /><K a="left" /><K a="brake" /><K a="right" /> drive</p><p><K a="handbrake" /> handbrake</p><p><K a="nitro" /> {el ? 'sport mode' : 'nitro'}</p>{!el && <><p><K a="launch" /> launch</p><p><K a="purge" /> purge</p></>}<p><K a="rev" /> {el ? 'hop' : 'rev'}</p><p><K a="camera" /> camera</p><p><K a="use" /> {el ? 'step off' : 'get out'}</p></div>}
+    {help && <div className="help"><p><K a="throttle" /><K a="left" /><K a="brake" /><K a="right" /> drive</p><p><K a="handbrake" /> handbrake</p><p><K a="nitro" /> {el ? 'sport mode' : 'nitro'}</p>{!el && <><p><K a="launch" /> launch</p><p><K a="purge" /> purge</p></>}<p><K a="rev" /> {el ? 'hop' : 'rev'}</p><p><K a="camera" /> camera</p>{!el && <p><K a="open" /> open the car</p>}<p><K a="use" /> {el ? 'step off' : 'get out'}</p></div>}
   </div>;
 }
 function Players() { const l = useApp((s) => s.players); return <aside className="players" aria-label="Players"><h2>On this street</h2>{l.length ? <table><tbody>{[...l].sort((a, b) => b.rep - a.rep).map((p) => <tr key={p.sid} className={p.me ? 'me' : ''}><td>{p.name}</td><td>Level {p.level}</td><td>{CARS[p.car].name}</td><td>{p.online ? `${p.ping} ms` : 'Away'}</td></tr>)}</tbody></table> : <p className="quiet">You are driving offline.</p>}</aside>; }

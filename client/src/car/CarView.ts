@@ -11,6 +11,10 @@ import { paintBoxy } from './boxskin.ts';
 import { ARMS, buildScooter, buildScooterWheel, paintScooter, SCOOT, type ScooterParts } from './scooter.ts';
 import { paintSkin, type Skin } from './skin.ts';
 import { buildCaliper, buildWheel } from './wheel.ts';
+import type { Group } from './mech.ts';
+import { at, hasParts, stamp } from './parts.ts';
+import { Works } from './Works.ts';
+import { Geo } from '../render/geo.ts';
 
 /** What the renderer needs to know about a car this frame, whether it is ours or somebody else's. */
 export interface CarFrame { steer: number; rpm: number; speed: number; flags: number; comp: ArrayLike<number>; omega: ArrayLike<number>; dt: number; wet?: boolean; backfire?: number; /** Its colour. */ fire?: readonly number[]; /** Sideways lean in radians, scooters only: positive leans left. */ lean?: number; /** 0..1: how hard a raging engine shakes the body. */ shake?: number }
@@ -36,6 +40,8 @@ export class CarView {
   private hy = 0; private shook = false; private shakeT = 0;
   private glowCol = new THREE.Color(); private headCol = new THREE.Color(); private brakeK = 0;
 
+  /** Built the first time something opens or the x-ray comes on. */
+  private works: Works | null = null; private panels = 0; private seeThrough = false; private focus: Group[] = [];
   private calipers: THREE.Mesh[] = []; private arms: THREE.Mesh[] = [];
   /** `res` 2 paints a sharper skin, used for the car you look at most: your own. */
   constructor(build: VehicleBuild, plate: string, private res: 1 | 2 = 1) {
@@ -54,18 +60,27 @@ export class CarView {
     const rebody = key !== this.bodyKey, reskin = rebody || plate !== this.plate || !old || JSON.stringify([old.vinyls, v2(old)]) !== JSON.stringify([b.vinyls, v2(b)]);
     this.bodyKey = key; this.plate = plate;
     if (reskin) { this.skin?.map.dispose(); this.skin?.mask.dispose(); const k = CARS[b.car].kind; this.skin = k === 'car' ? paintSkin(b, plate, this.res) : k === 'scooter' ? paintScooter(b, this.res) : paintBoxy(b, plate, this.res); }
-    if (rebody) { this.freeBodies(); }
+    if (rebody) { this.works?.dispose(); this.works = null; this.freeBodies(); }
     if (reskin || rebody || !old) this.mount();
     const [gl, met, flake] = FINISH[v.finish], pearl = v.finish === 3 ? new THREE.Color(v.pearl) : new THREE.Color(0);
     const u = (this.shell.material as THREE.ShaderMaterial).uniforms; u.uGloss.value = gl; u.uMetal.value = met; u.uFlake.value = flake; u.uPearl.value = pearl;
     if (this.interior) (this.interior.material as THREE.ShaderMaterial).uniforms.uGlow.value = 0.3; this.mountWheels();
+    this.works?.refit(b, rebody ? this.skinParts() : null, this.dims);
     this.glowCol.set(v.glowColor); this.headCol.set(v.headColor); (this.glow.material as THREE.ShaderMaterial).uniforms.uC.value = this.glowCol; (this.beam.material as THREE.ShaderMaterial).uniforms.uC.value = this.headCol; this.glow.visible = v.underglow;
     const s = this.spec; this.shadow.scale.set(s.width * 1.5, 1, s.length * 1.18); this.glow.scale.set(s.width * 2.5, 1, s.length * 1.5); const bk = s.kind === 'scooter' ? 0.55 : 1; this.beam.scale.set(7.5 * bk, 1, 15 * bk); this.beam.position.set(0, 0.045, this.dims.z1 + 7.3 * bk); this.beam.rotation.y = Math.PI;
     const hy = (this.hy = (v.heightF + v.heightR) / 2); this.chassis.position.y = hy; this.chassis.rotation.z = 0; this.chassis.rotation.x = -(v.heightF - v.heightR) / s.wheelbase;
   }
+  private skinParts() { return { shell: this.shell, glass: this.glass, lamps: this.lamps, interior: this.interior, steering: this.steering }; }
+  private inner() { if (!this.works) { this.works = new Works(this.build, this.rig, this.skinParts(), this.dims); this.chassis.add(this.works.root); this.works.want = this.panels; this.works.xray = this.seeThrough; this.works.focus = this.focus; } return this.works; }
+  /** Opens or closes doors, bonnet and boot: PANEL bits. */
+  setPanels(bits: number) { if (bits === this.panels) return; this.panels = bits; if (bits && this.lod === 0) this.inner(); if (this.works) this.works.want = bits; }
+  /** Looks through the bodywork, with some of the works lit up. */
+  setXray(on: boolean, focus: Group[] = []) { this.focus = focus; if (on !== this.seeThrough) { this.seeThrough = on; if (on && this.lod === 0) this.inner(); } if (this.works) { this.works.xray = on; this.works.focus = focus; } }
+  spotlight(g: Group[]) { return this.lod === 0 && hasParts() ? this.inner().spotlight(g) : null; }
+  get works0() { return this.works; }
   private body() { let b = this.bodies.get(this.lod); if (!b) this.bodies.set(this.lod, (b = CARS[this.build.car].kind === 'car' ? buildBody(this.build, this.lod) : this.scooter ? buildScooter(this.build, this.lod) : buildBoxy(this.build, this.lod))); return b; }
   private mount() {
-    for (const o of this.owned) o.dispose(); this.owned = []; this.chassis.clear(); this.steering = null;
+    this.works?.dispose(); this.works = null; for (const o of this.owned) o.dispose(); this.owned = []; this.chassis.clear(); this.steering = null;
     this.arms = []; const b = this.body(), D = THREE.DoubleSide, sc = (b as { scoot?: ScooterParts }).scoot; this.dims = b.dims;
     const sm = litMaterial(this.rig, { map: this.skin!.map, side: D }), gm = litMaterial(this.rig, { gloss: 1, opacity: this.lod ? 0.94 : 0.74, side: D }); gm.depthWrite = false; this.lampMat.uniforms.uM.value = this.skin!.mask;
     this.shell = new THREE.Mesh(b.shell, sm); this.glass = new THREE.Mesh(b.glass, gm); this.lamps = new THREE.Mesh(b.lights, this.lampMat); this.glass.renderOrder = 5; this.lamps.renderOrder = 4; this.owned.push(sm, gm);
@@ -83,13 +98,13 @@ export class CarView {
   private mountWheels() {
     const v = this.build.v, s = this.spec, sc = this.scooter; this.wheelMat ??= litMaterial(this.rig, { gloss: 1, metal: 0.5, side: THREE.DoubleSide });
     for (let i = 0; i < 4; i++) {
-      const f = i < 2, spec = { design: f ? v.rimF : v.rimR, R: s.wheelRadius, rim: Math.min(s.wheelRadius - 0.038, ((f ? v.sizeF : v.sizeR) * 0.0254) / 2 + 0.018), width: (f ? v.tyreWF : v.tyreWR) / 1000, dish: f ? v.dishF : v.dishR, stretch: v.profile, color: v.rimColor, lip: v.lipColor };
+      const f = i < 2, spec = { design: f ? v.rimF : v.rimR, R: s.wheelRadius, rim: Math.min(s.wheelRadius - 0.038, ((f ? v.sizeF : v.sizeR) * 0.0254) / 2 + 0.018), width: (f ? v.tyreWF : v.tyreWR) / 1000, dish: f ? v.dishF : v.dishR, stretch: v.profile, color: v.rimColor, lip: v.lipColor, brake: v.brakes };
       const k = sc ? `scoot${f}${v.rimColor}${this.lod}` : JSON.stringify(spec) + this.lod; if (this.wheelKeys[i] === k) continue; const prev = this.wheelKeys[i]; this.wheelKeys[i] = k;
       let e = wheelGeo.get(k); if (!e) wheelGeo.set(k, (e = { g: sc ? buildScooterWheel(v.rimColor, !f, this.lod) : buildWheel(spec, this.lod), n: 0 })); e.n++;
       if (this.wheels[i]) this.wheels[i].geometry = e.g; else { const m = new THREE.Mesh(e.g, this.wheelMat); m.rotation.order = 'ZYX'; this.wheels[i] = m; this.group.add(m); }
       if (prev) release(prev);
-      const cg = s.id === 'arany' && v.brakes === 0 ? (plainCaliper ??= buildCaliper('#8b9099')) : (caliperGeo ??= buildCaliper()); if (this.calipers[i]) this.calipers[i].geometry = cg;
-      if (!this.calipers[i]) { const m = new THREE.Mesh(cg, this.wheelMat); m.rotation.order = 'ZYX'; this.calipers[i] = m; this.group.add(m); }
+      const cg = s.id === 'arany' && v.brakes === 0 ? (plainCaliper ??= buildCaliper('#8b9099')) : (caliperGeo ??= buildCaliper()), fineC = this.lod === 0 && hasParts() ? caliper(v.brakes) : cg; if (this.calipers[i]) this.calipers[i].geometry = fineC;
+      if (!this.calipers[i]) { const m = new THREE.Mesh(fineC, this.wheelMat); m.rotation.order = 'ZYX'; this.calipers[i] = m; this.group.add(m); }
     }
   }
   setLod(l: 0 | 1 | 2) { if (l === this.lod) return; const keys = this.wheelKeys; this.lod = l; this.mount(); keys.forEach(release); this.mountWheels(); const b = this.build; this.build = b; this.refreshUniforms(); }
@@ -107,6 +122,7 @@ export class CarView {
       // Calipers follow the hub but do not spin.
       const c = this.calipers[i]; w.visible = true; c.visible = this.lod === 0; if (c.visible) { c.position.copy(w.position); c.rotation.set(front === sd > 0 ? Math.PI : 0, w.rotation.y, w.rotation.z); const ri = Math.min(s.wheelRadius - 0.038, ((front ? v.sizeF : v.sizeR) * 0.0254) / 2 + 0.018), dp = 0.012 + (front ? v.dishF : v.dishR) * Math.min(0.135, width * 0.55); c.scale.set(1, ri, ri); c.translateX(width / 2 - dp - 0.066); }
     }
+    if (this.works || ((this.panels || this.seeThrough) && this.lod === 0)) { const W = this.inner(); W.update(f.dt, f.rpm); const D2 = this.dims, clear = W.k > 0; for (let i = 0; i < 4; i++) { const w = this.wheels[i], gone = clear && D2.z1 + 0.35 - (D2.z1 - D2.z0 + 0.7) * W.k < w.position.z + 0.3; w.material = gone ? W.wheel : this.wheelMat!; w.renderOrder = gone ? 6 : 0; if (gone) this.calipers[i].visible = false; } }
     const q = f.shake ?? 0; if (!sc && (q > 0 || this.shook)) { this.shook = q > 0; const t = (this.shakeT += f.dt * 60), c = this.chassis; c.position.y = this.hy + q * 0.009 * Math.sin(t * 1.9); c.rotation.z = q * (0.016 * Math.sin(t * 0.43) + 0.008 * Math.sin(t * 1.37)); c.rotation.x = -(v.heightF - v.heightR) / s.wheelbase + q * 0.004 * Math.sin(t * 1.13); }
     if (sc) this.ride(f); else if (this.steering) this.steering.rotation.z = f.steer * (s.kind === 'bus' ? -7 : -4.2);
     const on = this.headOn && !(fl & FLAG.LIGHTS), brake = (fl & (FLAG.BRAKE | FLAG.HAND)) !== 0; this.brakeK += ((brake ? 1 : 0) - this.brakeK) * Math.min(1, f.dt * 18);
@@ -117,7 +133,7 @@ export class CarView {
     const m = this.chassis.matrixWorld, h = this.headCol, sz = sc ? 0.6 : 1, wet = f.wet !== false ? 1 : 0;
     if (on) for (const p of D.heads) glows.add(m, p, 0.55 * sz, h.r * 0.9, h.g * 0.9, h.b * 0.9, wet, 1);
     const t = (on ? 0.3 : 0) + this.brakeK * 0.9; if (t > 0.05) for (const p of D.tails) glows.add(m, p, (0.34 + this.brakeK * 0.2) * sz, t, t * 0.04, t * 0.06, wet, -1);
-    if (f.backfire) for (const p of D.exhausts) { const c = f.fire ?? [2.6, 1.1, 0.35], q = 0.54 * f.backfire; glows.add(m, p, 0.8 * f.backfire, c[0] * q, c[1] * q, c[2] * q, wet, 0); }
+    if (f.backfire) for (const p of D.exhausts) { const c = f.fire ?? [2.6, 1.1, 0.35], q = 0.36 * f.backfire; glows.add(m, p, 0.8 * f.backfire, c[0] * q, c[1] * q, c[2] * q, wet, 0); }
   }
   /** Scooter: two wheels on the centre line, bars that turn, arms that follow the hubs, everything leaning about the tyre contact. */
   private ride(f: CarFrame) {
@@ -128,8 +144,11 @@ export class CarView {
     }
   }
   private freeBodies() { for (const x of this.bodies.values()) { for (const g of [x.shell, x.glass, x.lights, x.interior, ...Object.values((x as { scoot?: ScooterParts }).scoot ?? {})]) g?.dispose(); } this.bodies.clear(); }
-  dispose() { for (const o of this.owned) o.dispose(); this.freeBodies(); this.wheelKeys.forEach(release); this.skin?.map.dispose(); this.skin?.mask.dispose(); this.lampMat.dispose(); this.wheelMat?.dispose(); (this.glow.material as THREE.Material).dispose(); (this.beam.material as THREE.Material).dispose(); this.group.removeFromParent(); }
+  dispose() { this.works?.dispose(); for (const o of this.owned) o.dispose(); this.freeBodies(); this.wheelKeys.forEach(release); this.skin?.map.dispose(); this.skin?.mask.dispose(); this.lampMat.dispose(); this.wheelMat?.dispose(); (this.glow.material as THREE.Material).dispose(); (this.beam.material as THREE.Material).dispose(); this.group.removeFromParent(); }
 }
+const caliperGeos: THREE.BufferGeometry[] = [];
+/** Caliper of a brake level for a rim of radius 1, in the same place as the simple one. */
+const caliper = (l: number) => (caliperGeos[l] ??= stamp(new Geo(), `caliper_${l}`, { m: at(0.02, 0, 0, 0, 0, 0, [1, 0.9, 0.9]) }).build());
 function release(k: string) { const e = wheelGeo.get(k); if (e && --e.n <= 0) { e.g.dispose(); wheelGeo.delete(k); } }
 /** The subset of values that change the painted texture. */
 const v2 = (b: VehicleBuild) => { const v = b.v; return [v.paint, v.paint2, v.twoTone, v.finish, v.headlights, v.taillights, v.neon, v.neonColor, v.frontBumper, v.rearBumper, v.hood, v.widebody, v.skirts, v.livery]; };

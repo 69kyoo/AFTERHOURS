@@ -4,7 +4,10 @@ import { clamp, lerp, smoothstep } from '@shared/math.ts';
 import { Geo, type V3 } from '../render/geo.ts';
 import { addBadges } from './badges.ts';
 import { caddyShape } from './caddy.ts';
-import { ATLAS, SWATCH, type BodyDims, type buildBody } from './body.ts';
+import { ATLAS, SWATCH } from './atlas.ts';
+import { pack, type BodyDims, type RawBody } from './body.ts';
+import { hasParts } from './parts.ts';
+import { fitTip } from './kit.ts';
 import { sprinterShape } from './sprinter.ts';
 
 /** Skin atlas for tall vehicles: the roof needs little, the nose and tail need a lot. */
@@ -24,6 +27,8 @@ export interface Boxy {
   /** Company sign on the bonnet or above the screen: z range and half width on the van, and where the painter keeps it on the unused upper part of the nose sheet (y, width, height). */
   sign?: { z0: number; z1: number; half: number; y: number; w: number; h: number };
 }
+/** Its surfaces, for whatever has to follow them: panels that open, the engine bay. */
+export interface BoxSurface { B: Boxy; topY(z: number): number; halfW(z: number): number; sideX(z: number, y: number): number; warp(z: number, a: number, y: number): number }
 export function boxy(s: CarSpec): Boxy {
   const wb = s.wheelbase, w = s.width / 2, H = s.height, R = s.wheelRadius;
   if (s.id === 'bardi') return caddyShape(s); if (s.id === 'gls') return sprinterShape(s);
@@ -52,7 +57,8 @@ export function boxy(s: CarSpec): Boxy {
 const sw = (k: keyof typeof SWATCH): Pt => [(SWATCH[k] * 64 + 32) / ATLAS, 1 - 992 / ATLAS];
 
 /** Vans and buses: a cross-section swept along the roof line, with real window openings and a nose and tail that share its edges. */
-export function buildBoxy(b: VehicleBuild, lod: 0 | 1 | 2): ReturnType<typeof buildBody> {
+export const buildBoxy = (b: VehicleBuild, lod: 0 | 1 | 2) => pack(rawBoxy(b, lod));
+export function rawBoxy(b: VehicleBuild, lod: 0 | 1 | 2): RawBody {
   const spec = CARS[b.car], B = boxy(spec), bus = spec.kind === 'bus', { zf, zr, w, L, H, Ra, sill } = B, R = spec.wheelRadius, wb = spec.wheelbase, hero = lod === 0;
   const g = new Geo(), glass = new Geo(), lights = new Geo(), inn = new Geo();
   const topY = (z: number) => { const T = B.top; if (z >= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (z >= T[i][0]) return lerp(T[i - 1][1], T[i][1], (T[i - 1][0] - z) / (T[i - 1][0] - T[i][0])); return T[T.length - 1][1]; };
@@ -161,5 +167,7 @@ export function buildBoxy(b: VehicleBuild, lod: 0 | 1 | 2): ReturnType<typeof bu
   }
   const zh = on(true, B.bulbs[0][0], B.bulbs[0][1])[2], ty = (B.tailPoly[0][1] + B.tailPoly[2][1]) / 2, tx = (B.tailPoly[0][0] + B.tailPoly[1][0]) / 2, zt = on(false, tx, ty)[2];
   const dims: BodyDims = { z0: zr, z1: zf, w, length: L, axF: wb / 2, axR: -wb / 2, exhausts, heads: [[B.bulbs[0][0], B.bulbs[0][1], zh + 0.03], [-B.bulbs[0][0], B.bulbs[0][1], zh + 0.03]], tails: [[tx, ty, zt - 0.03], [-tx, ty, zt - 0.03]], purge: [[w * 0.6, 1.0 + dy, zf - 0.5], [-w * 0.6, 1.0 + dy, zf - 0.5]], roofY: H, driver, hood: bus ? [0, 1.5, zf + 0.12] : [0, 1.3 + dy, zf - 0.5], helm };
-  return { shell: g.build(40), glass: glass.build(40), lights: lights.build(50), interior: hero ? inn.build(30) : null, dims };
+  g.normals(40); glass.normals(40); lights.normals(50); if (hero) inn.normals(30);
+  if (hero && hasParts()) { g.at = sw('chrome'); fitTip(g, 0, [exhausts[0][0], exhausts[0][1], exhausts[0][2] - 0.02]); }
+  return { shell: g, glass, lights, interior: hero ? inn : null, dims, kit: null, surf: null, box: { B, topY, halfW, sideX, warp } };
 }

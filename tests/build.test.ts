@@ -40,7 +40,7 @@ describe('vehicle configuration', () => {
     expect(up.torque).toBeGreaterThan(base.torque * 1.2); expect(up.gripR).toBeGreaterThan(base.gripR); expect(up.brakeF).toBeGreaterThan(base.brakeF); expect(up.brakeR).toBeGreaterThan(base.brakeR);
   });
   it('every tuning part and slider changes the physics or the sound, and none of them is a dead control', () => {
-    const SOUND: FieldKey[] = ['exhaustNote', 'spoolSound', 'spoolVol', 'valveSound', 'valveVol', 'alSound', 'alVol', 'alRate', 'alChaos', 'alFlame', 'alColor']; // heard or seen, covered by the audio and browser tests
+    const SOUND: FieldKey[] = ['exhaustNote', 'spoolSound', 'spoolVol', 'valveSound', 'valveVol', 'alSound', 'alVol', 'alRate', 'alChaos', 'alFlame', 'alColor', 'alStyle', 'alLength', 'alCore', 'alEdge', 'alLinger', 'alSparks', 'alSmoke']; // heard or seen, covered by the audio and browser tests
     for (const [k, f] of Object.entries(FIELDS) as [FieldKey, Field][]) { if (!(TUNING as readonly string[]).includes(f.group) || SOUND.includes(k)) continue; const b = showBuild('boreal'); b.v.antilag = k === 'antilag' ? 0 : 2; const at = (x: number) => JSON.stringify(tune(sanitizeBuild({ ...b, v: { ...b.v, [k]: x } }))); expect(at(f.kind === 'num' ? f.min : 0), k).not.toBe(at(f.kind === 'num' ? f.max : 2)); }
   });
   it('an old on/off anti-lag switch becomes a level, and only useful settings are offered', () => {

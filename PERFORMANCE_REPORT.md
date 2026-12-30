@@ -86,7 +86,7 @@ Merged city chunks with one material, quantised vertices, baked lighting, three 
 
 ## Loading
 
-The title screen appears after 2.4 s from a local server. The download is about 2 MB compressed, of which 1.7 MB is the Rapier physics engine. On a slow connection that will dominate.
+The title screen appears after 2.4 s from a local server. The download is about 3 MB compressed, of which 1.7 MB is the Rapier physics engine. On a slow connection that will dominate.
 
 ## Budgets that fail the build check
 
@@ -150,3 +150,21 @@ No measurable difference; all budgets pass. Close up the Caddy has about 11,600 
 ## Tuning, anti-lag and new interface
 
 Measured after the change only, on the same machine, so this is not a comparison: 16 players on one street take 5.9 ms per synced frame, 2.52 ms client CPU and 1.62 ms per server tick, and run at 62 frames per second with a 4x slower CPU. All six budgets pass.
+
+## Modelled parts, opening cars and new flames: before and after
+
+The previous release and this one, built and measured one after the other on the same machine, 16 players on one street.
+
+| | before | after |
+| --- | --- | --- |
+| Synced frame, ms | 6.7 | 6.5 |
+| Client CPU, ms | 3.15 | 3.24 |
+| Server tick, ms | 2.05 | 1.89 |
+| Frames per second, CPU 4x slower | 43 | 48 |
+| Triangles, alone | 137,184 | 199,280 |
+| Triangles, full street | 163,888 | 309,376 |
+| JS heap, MB | 96 | 122 |
+
+Speed is the same within what varies from run to run; the bots move, so triangle counts on the full street vary too. The cost is in triangles, about 26 MB more memory and 0.88 MB more to download. All six budgets pass. The first version drew the modelled parts up to 26 m away and took 7.1 ms with 352,832 triangles, so other cars now switch to the simpler model at 16 m. That run was made earlier than the two in the table.
+
+A car standing open or in x-ray takes about 40 to 53 draw calls and 50,000 to 108,000 triangles on its own. Cutting a body open takes 24 to 190 ms, once per car and build, the first time it is opened.

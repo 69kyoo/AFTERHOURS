@@ -9,7 +9,7 @@ import { S } from './sim/vehicle.ts';
  *   C->S 'i'  up to 4 inputs of 11 bytes, 30 msg/s
  *   S->C 's'  header + the receiver's own full-precision state (for reconciliation) + 45..60 bytes per other player, 20 Hz
  */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 export const ROOM = 'street';
 export const MAX_PLAYERS = 16;
 export const SNAP_EVERY = 3; // ticks: 20 Hz
@@ -17,7 +17,7 @@ export const FAR_EVERY = 4; // players beyond FAR_RANGE are sent every 4th snaps
 export const FAR_RANGE = 320;
 export const TARGET_QUEUE = 3;
 
-export const FLAG = { HAND: 1, NITRO: 2, PURGE: 4, LIMIT: 8, LAUNCH: 16, BRAKE: 32, HORN: 64, FOOT: 128, REV: 256, LIGHTS: 512, LAUNCHED: 1024, AWAY: 2048 } as const;
+export const FLAG = { HAND: 1, NITRO: 2, PURGE: 4, LIMIT: 8, LAUNCH: 16, BRAKE: 32, HORN: 64, FOOT: 128, REV: 256, LIGHTS: 512, LAUNCHED: 1024, AWAY: 2048, HOOD: 4096, BOOT: 8192, DOOR: 16384, DOORS: 32768 } as const;
 
 export interface RemoteState {
   id: number; flags: number; x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number;
@@ -30,7 +30,7 @@ export const blankRemote = (): RemoteState => ({ id: 0, flags: 0, x: 0, y: 0, z:
 export function flagsOf(sim: PlayerSim, input: Input, away = false) {
   const c = sim.car, b = sim.onFoot ? 0 : input.buttons;
   return (b & BTN.HANDBRAKE || sim.onFoot ? FLAG.HAND : 0) | (c.nitroOn ? FLAG.NITRO : 0) | (c.purgeOn ? FLAG.PURGE : 0) | (c.s[S.LIMIT] > 0 ? FLAG.LIMIT : 0) | (c.s[S.LAUNCH_ARM] > 0 ? FLAG.LAUNCH : 0)
-    | (c.braking ? FLAG.BRAKE : 0) | (b & BTN.HORN ? FLAG.HORN : 0) | (sim.onFoot ? FLAG.FOOT : 0) | (b & BTN.REV ? FLAG.REV : 0) | (input.buttons & BTN.LIGHTS ? FLAG.LIGHTS : 0) | (c.s[S.LAUNCH_T] > 0 ? FLAG.LAUNCHED : 0) | (away ? FLAG.AWAY : 0);
+    | (c.braking ? FLAG.BRAKE : 0) | (b & BTN.HORN ? FLAG.HORN : 0) | (sim.onFoot ? FLAG.FOOT : 0) | (b & BTN.REV ? FLAG.REV : 0) | (input.buttons & BTN.LIGHTS ? FLAG.LIGHTS : 0) | (c.s[S.LAUNCH_T] > 0 ? FLAG.LAUNCHED : 0) | (away ? FLAG.AWAY : 0) | ((input.buttons & 0x7800) << 1);
 }
 
 const i16 = (v: number, k: number) => clamp(Math.round(v * k), -32768, 32767);

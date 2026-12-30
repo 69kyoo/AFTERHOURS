@@ -10,6 +10,8 @@ The Passat has a trick: hold **R** while it stands still (or use â€œHold to revâ
 
 Tuning goes deep: engine, turbo, anti-lag, gears and handling each have their own page, with a dyno that runs along its curve while you rev. There are six turbo spools, six dump valves, four exhaust notes and five anti-lag bangs to pick from, and you set how fast, how evenly, how loud and with what flames the anti-lag fires. Six ready-made setups get you started.
 
+Inside parts are shown in x-ray: open the engine, turbo, anti-lag, gears or handling page and the bodywork goes see-through, with the part you are changing lit up. Every car, van and the bus has its own engine, and you can open bonnets, boots and doors in the garage and on the street. Anti-lag flames come in five shapes and ten colour schemes, one of them mixed by you, with length, afterburn, sparks and smoke to set.
+
 This is an unofficial fan project. The models and the drawings of badges and liveries are our own, but the names, logos and liveries are trademarks of their owners, who are not connected with this game and have not approved it. No licence to them is given here.
 
 ## Run it
@@ -79,6 +81,7 @@ All keys can be changed in Settings, Controls.
 | F | Purge nitro | P / F2 | Photo mode / screenshot |
 | R | Rev, also in the garage | M | Next track |
 | H / L | Horn / lights | F3 | Performance overlay |
+| O | Open or shut bonnet, boot and doors. On foot: the panel you stand at | | |
 | Backspace | Back on the road | Esc | Pause |
 
 On foot, use the same keys to walk, Shift to run, and the mouse to look. Gamepads work in the standard layout.
@@ -90,6 +93,7 @@ On foot, use the same keys to walk, Shift to run, and the mouse to look. Gamepad
 | `npm test` | Physics, tuning, audio, server, networking and performance-budget tests |
 | `npm run test:browser` | Builds, then drives real Chrome or Edge windows through every screen, four-player multiplayer, saving, accounts, offline play, tuning and anti-lag, the garage cameras and crash cinematics |
 | `npm run perf` | Measures the production build, including a 16-player room. See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) |
+| `blender --background --factory-startup --python tools/blender/build.py` | Rebuilds the car parts (`client/src/car/parts.bin`). Only needed after changing the scripts |
 | `npx tsx tools/bots.ts <roomId> 15` | Fills a street with drifting bots |
 
 More: [ARCHITECTURE.md](ARCHITECTURE.md), [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).

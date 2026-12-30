@@ -22,7 +22,8 @@ export const SPOOLS = ['Factory', 'Jet whistle', 'Big rig', 'Siren', 'Twin scrol
 export const VALVES = ['Factory', 'Quiet', 'Blow-off', 'Flutter', 'Sequential', 'Goose'];
 export const BANGS = ['Crackle', 'Gunshot', 'Machine gun', 'Thunder', 'Popcorn'];
 export const NOTES = ['Factory', 'Deep', 'Raspy', 'Straight pipe'];
-export const FLAMES = ['Orange', 'Blue', 'Violet', 'Green', 'White'];
+export const FLAMES = ['Orange', 'Blue', 'Violet', 'Green', 'White', 'Blue root', 'Pink', 'Blood red', 'Rainbow', 'Custom'];
+export const FLAME_STYLES = ['Jet', 'Fireball', 'Dragon', 'Shock diamonds', 'Torch'];
 
 export const FIELDS = {
   frontBumper: opt('BODY', 'Front bumper', ['Stock', 'Street lip', 'Aggro GT', 'Drift canard'], 1),
@@ -72,7 +73,9 @@ export const FIELDS = {
 
   antilag: opt('ANTILAG', 'Anti-lag', ['Off', 'Mild', 'Rally', 'Savage']), alWhen: opt('ANTILAG', 'Fires', ['Always', 'Lift-off only', 'Launch and rev only']),
   alSound: opt('ANTILAG', 'Bang sound', BANGS, 1), alVol: num('ANTILAG', 'Bang volume', 0.2, 1.5, 1, 0.05), alRate: num('ANTILAG', 'Bang speed', 2, 24, 10, 1),
-  alChaos: num('ANTILAG', 'Unevenness', 0, 1, 0.5, 0.05), alFrom: num('ANTILAG', 'Starts at', 0.25, 0.85, 0.45), alFlame: num('ANTILAG', 'Flame size', 0, 2, 1, 0.05), alColor: opt('ANTILAG', 'Flame colour', FLAMES),
+  alChaos: num('ANTILAG', 'Unevenness', 0, 1, 0.5, 0.05), alFrom: num('ANTILAG', 'Starts at', 0.25, 0.85, 0.45), alFlame: num('ANTILAG', 'Flame size', 0, 2, 1, 0.05), alStyle: opt('ANTILAG', 'Flame shape', FLAME_STYLES), alLength: num('ANTILAG', 'Flame length', 0.5, 2, 1, 0.05), alColor: opt('ANTILAG', 'Flame colour', FLAMES),
+  alCore: col('ANTILAG', 'Core colour', '#fff0c0'), alEdge: col('ANTILAG', 'Edge colour', '#ff4a12'),
+  alLinger: num('ANTILAG', 'Afterburn', 0, 1, 0.25, 0.05), alSparks: num('ANTILAG', 'Sparks', 0, 1, 0.5, 0.05), alSmoke: num('ANTILAG', 'Smoke', 0, 1, 0.3, 0.05),
 
   trans: opt('GEARS', 'Gearbox', LVL), finalDrive: num('GEARS', 'Final drive', -1, 1, 0, 0.1), gearSpread: num('GEARS', 'Gear spacing', -1, 1, 0, 0.1),
   diff: opt('GEARS', 'Differential', ['Factory', 'Limited slip', 'Locked']), split: num('GEARS', 'Rear torque bias', -0.25, 0.25, 0), launchRpm: num('GEARS', 'Launch control rpm', 1200, 7500, 4500, 100),
@@ -90,9 +93,9 @@ const RIDER: FieldKey[] = ['rimColor', 'paint', 'paint2', 'finish', 'pearl', 'li
 export const fits = (kind: Kind, k: FieldKey) => (kind === 'car' ? k !== 'livery' : kind === 'scooter' ? RIDER.includes(k) : !BOXY.includes(k));
 /** Whether there is a turbo on this one, from the factory or from the garage. */
 export const turboed = (b: VehicleBuild) => !CARS[b.car].voice.electric && (CARS[b.car].voice.turbo > 0 || b.v.turbo > 0);
-const NEEDS_TURBO: FieldKey[] = ['boost', 'spoolSound', 'spoolVol', 'valveSound', 'valveVol'], NEEDS_AL: FieldKey[] = ['alWhen', 'alSound', 'alVol', 'alRate', 'alChaos', 'alFrom', 'alFlame', 'alColor'];
+const NEEDS_TURBO: FieldKey[] = ['boost', 'spoolSound', 'spoolVol', 'valveSound', 'valveVol'], NEEDS_AL: FieldKey[] = ['alWhen', 'alSound', 'alVol', 'alRate', 'alChaos', 'alFrom', 'alFlame', 'alStyle', 'alLength', 'alColor', 'alCore', 'alEdge', 'alLinger', 'alSparks', 'alSmoke'], FIRE_ONLY: FieldKey[] = ['alStyle', 'alLength', 'alColor', 'alCore', 'alEdge', 'alLinger', 'alSparks', 'alSmoke'];
 /** Like `fits`, but also leaves out settings that would do nothing on the car as it is built right now. */
-export const offers = (b: VehicleBuild, k: FieldKey) => fits(CARS[b.car].kind, k) && (k !== 'split' || CARS[b.car].drive === 'AWD') && (!NEEDS_TURBO.includes(k) || turboed(b)) && (!NEEDS_AL.includes(k) || b.v.antilag > 0);
+export const offers = (b: VehicleBuild, k: FieldKey) => fits(CARS[b.car].kind, k) && (k !== 'split' || CARS[b.car].drive === 'AWD') && (!NEEDS_TURBO.includes(k) || turboed(b)) && (!NEEDS_AL.includes(k) || b.v.antilag > 0) && (!FIRE_ONLY.includes(k) || b.v.alFlame > 0) && ((k !== 'alCore' && k !== 'alEdge') || b.v.alColor === FLAMES.length - 1);
 /** The sections that change how it drives and sounds; the others change how it looks. */
 export const TUNING = ['ENGINE', 'TURBO', 'ANTILAG', 'GEARS', 'HANDLING'] as const;
 /** Scooters have nowhere to put a vinyl, and nobody reads the roof of a bus. */
@@ -183,7 +186,7 @@ export const SETUPS: { name: string; hint: string; v: Partial<BuildValues> }[] =
   { name: 'Drift', hint: 'Lots of lock, locked diff', v: { engine: 2, ecu: 1, exhaustP: 2, exhaustNote: 2, turbo: 1, valveSound: 3, tires: 1, susp: 2, stiffness: 0.65, steerLock: 1.3, driftHelp: 1.2, diff: 2, finalDrive: 0.3, limiter: 2, brakeBias: -0.04 } },
   { name: 'Grip', hint: 'Sticks and stops', v: { engine: 1, ecu: 2, exhaustP: 1, turbo: 1, tires: 3, susp: 3, stiffness: 0.7, brakes: 3, brakeBias: 0.02, weight: 2, trans: 2, gearSpread: 0.4, driftHelp: 0.7, diff: 1 } },
   { name: 'Drag', hint: 'Monster turbo, long pull', v: { engine: 3, ecu: 3, exhaustP: 3, exhaustNote: 3, turbo: 3, boost: 1.8, spoolSound: 1, valveSound: 2, antilag: 1, alWhen: 2, tires: 3, trans: 3, finalDrive: -0.3, diff: 2, nitroKit: 2, weight: 3, launchRpm: 5500, revLimit: 0.05 } },
-  { name: 'Bang bang', hint: 'Wakes the whole street', v: { engine: 2, ecu: 3, exhaustP: 3, exhaustNote: 3, turbo: 2, boost: 1.4, spoolSound: 1, spoolVol: 1.6, valveSound: 3, valveVol: 1.5, antilag: 3, alSound: 1, alVol: 1.3, alRate: 15, alChaos: 0.6, alFrom: 0.35, alFlame: 1.6, limiter: 2, tires: 2, trans: 2 } },
+  { name: 'Bang bang', hint: 'Wakes the whole street', v: { engine: 2, ecu: 3, exhaustP: 3, exhaustNote: 3, turbo: 2, boost: 1.4, spoolSound: 1, spoolVol: 1.6, valveSound: 3, valveVol: 1.5, antilag: 3, alSound: 1, alVol: 1.3, alRate: 15, alChaos: 0.6, alFrom: 0.35, alFlame: 1.6, alStyle: 2, alLength: 1.3, alLinger: 0.6, alSparks: 0.8, limiter: 2, tires: 2, trans: 2 } },
 ];
 export function applySetup(b: VehicleBuild, i: number): VehicleBuild {
   const v: Record<string, unknown> = { ...b.v }; for (const [k, f] of Object.entries(FIELDS) as [string, Field][]) if ((TUNING as readonly string[]).includes(f.group)) v[k] = f.def;

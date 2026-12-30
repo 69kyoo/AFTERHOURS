@@ -53,7 +53,7 @@ export function litMaterial(rig: LightRig, o: LitOptions = {}) {
   const m = new THREE.ShaderMaterial({
     defines: { ...(o.map ? { USE_SKIN_MAP: 1 } : {}) }, transparent: (o.opacity ?? 1) < 1, side: o.side ?? THREE.FrontSide,
     uniforms: {
-      uMap: { value: o.map ?? null }, uGloss: { value: o.gloss ?? 0.5 }, uMetal: { value: o.metal ?? 0 }, uOpacity: { value: o.opacity ?? 1 }, uPearl: { value: o.pearl ?? new THREE.Color(0) }, uGlow: { value: o.glow ?? 0 }, uFlake: { value: 0 },
+      uMap: { value: o.map ?? null }, uGloss: { value: o.gloss ?? 0.5 }, uMetal: { value: o.metal ?? 0 }, uOpacity: { value: o.opacity ?? 1 }, uPearl: { value: o.pearl ?? new THREE.Color(0) }, uGlow: { value: o.glow ?? 0 }, uFlake: { value: 0 }, uClip: { value: 99 },
       uLP: { value: rig.pos }, uLC: { value: rig.col }, uAmb: rig.ambient, uTint: { value: new THREE.Color(1, 1, 1) },
       uFog: { value: NIGHT.fog }, uFogD: NIGHT.fogDensity, uZen: { value: NIGHT.zenith }, uHor: { value: NIGHT.horizon },
     },
@@ -74,7 +74,7 @@ export function litMaterial(rig: LightRig, o: LitOptions = {}) {
       }`,
     fragmentShader: `
       varying vec4 vC; varying vec3 vN, vW, vO; varying vec2 vUv2;
-      uniform sampler2D uMap; uniform float uFlake, uGloss, uMetal, uOpacity, uAmb, uFogD, uGlow; uniform vec3 uPearl, uFog, uZen, uHor, uTint; uniform vec4 uLP[${LIGHTS}]; uniform vec3 uLC[${LIGHTS}];
+      uniform sampler2D uMap; uniform float uClip, uFlake, uGloss, uMetal, uOpacity, uAmb, uFogD, uGlow; uniform vec3 uPearl, uFog, uZen, uHor, uTint; uniform vec4 uLP[${LIGHTS}]; uniform vec3 uLC[${LIGHTS}];
       vec3 street(vec3 r, vec3 p, float rough){
         float up = r.y;
         vec3 c = mix(uHor * 1.25, uZen, smoothstep(0.0, 0.65, up));
@@ -91,6 +91,7 @@ export function litMaterial(rig: LightRig, o: LitOptions = {}) {
       // What bare metal sees: a dark floor, a bright line of city light along the horizon and a sky that fades upwards.
       float metalSky(float up){ return mix(0.05, 0.34, smoothstep(-0.6, -0.04, up)) + 1.15 * smoothstep(-0.12, 0.2, up) * smoothstep(0.75, 0.12, up) + 0.3 * smoothstep(0.5, 1.0, up); }
       void main(){
+        if(vO.z > uClip) discard; // the x-ray sweep in the garage eats the bodywork from the nose back
         #ifdef USE_SKIN_MAP
           vec4 tx = texture2D(uMap, vUv2); if(tx.a < 0.4) discard; // painted-out areas are real holes: lamps, grille, intakes
           vec3 base = tx.rgb * vC.rgb; float g = uGloss * vC.a;

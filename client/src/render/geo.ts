@@ -72,7 +72,7 @@ export class Geo {
     }
     return this;
   }
-  append(o: Geo) { const s = this.count; this.p.push(...o.p); this.uv.push(...o.uv); this.c.push(...o.c); this.n.push(...o.n); for (const i of o.idx) this.idx.push(i + s); return this; }
+  append(o: Geo) { const s = this.count, add = (a: number[], b: number[]) => { for (let i = 0; i < b.length; i++) a.push(b[i]); }; add(this.p, o.p); add(this.uv, o.uv); add(this.c, o.c); add(this.n, o.n); for (const i of o.idx) this.idx.push(i + s); return this; }
 
   /**
    * Bakes to a BufferGeometry with quantised attributes: float positions, 8-bit normals and colours and
