@@ -5,7 +5,7 @@ import type { CarView } from '../car/CarView.ts';
 import { useSettings } from '../state/settings.ts';
 
 export const CAMERAS = ['Chase', 'Close', 'Hood', 'Cockpit', 'Cinematic'] as const;
-export interface CamTarget { pos: THREE.Vector3; quat: THREE.Quaternion; vel: THREE.Vector3; yaw: number; speed: number; drift: number; nitro: boolean; foot: boolean; car: CarView; /** 0..1: the engine is being revved loudly at a standstill. */ roar: number }
+export interface CamTarget { pos: THREE.Vector3; quat: THREE.Quaternion; vel: THREE.Vector3; yaw: number; speed: number; drift: number; nitro: boolean; foot: boolean; car: CarView }
 /** Returns the clear distance from `from` along `dir`, up to `max`. */
 export type Probe = (from: THREE.Vector3, dir: THREE.Vector3, max: number) => number;
 const V = () => new THREE.Vector3();
@@ -14,7 +14,7 @@ const FIT = { car: [6.1, 4.3, 1.02], van: [7.3, 5.4, 1.4], bus: [14.5, 11.5, 2.2
 export const fitOf = (c: CarView) => FIT[c.spec.kind];
 
 export class CameraRig {
-  mode = 0; cam: THREE.PerspectiveCamera; /** heading used for on-foot movement */ yaw = 0; private pitch = 0.16; private heading = 0; private dist = 6; private orbit = 0; private orbitPitch = 0; private idle = 9; private shake = 0; private fov = 64; private track = V(); private trackT = 0; private snap = true; private y = 0; private t = 0; private a = V(); private b = V(); private c = V(); private wasFoot = false; private swing = 0;
+  mode = 0; cam: THREE.PerspectiveCamera; /** heading used for on-foot movement */ yaw = 0; private pitch = 0.16; private heading = 0; private dist = 6; private orbit = 0; private orbitPitch = 0; private idle = 9; private shake = 0; private fov = 64; private track = V(); private trackT = 0; private snap = true; private y = 0; private t = 0; private a = V(); private b = V(); private c = V(); private wasFoot = false;
   constructor(aspect: number) { this.cam = new THREE.PerspectiveCamera(64, aspect, 0.12, 1500); }
   next() { this.mode = (this.mode + 1) % CAMERAS.length; this.snap = true; return CAMERAS[this.mode]; }
   reset() { this.snap = true; } bump(k: number) { this.shake = Math.min(1.2, this.shake + k); }
@@ -29,18 +29,27 @@ export class CameraRig {
     } else if (this.mode < 2) {
       // Follow the direction of travel more than the nose, so a drift opens the angle and shows the side of the car.
       const move = g.speed > 4 && fwd.x * g.vel.x + fwd.z * g.vel.z > 0 ? Math.atan2(g.vel.x, g.vel.z) : g.yaw, target = wrapAngle(g.yaw + wrapAngle(move - g.yaw) * 0.62); if (this.snap) { this.heading = g.yaw; this.y = p.y; } this.heading = wrapAngle(this.heading + wrapAngle(target - this.heading) * (1 - Math.exp(-dt * (3.4 + g.speed * 0.09)))); this.y = lerp(this.y, p.y, 1 - Math.exp(-dt * 11));
-      // A loud rev pulls the camera low and close behind the exhaust, swings it round the flank and opens the lens.
-      const R = g.roar; this.swing = R > 0.02 ? this.swing + dt * R : 0; const close = this.mode === 1, F = fitOf(g.car), len = (F[close ? 1 : 0] + g.speed * (close ? 0.012 : 0.026) + (g.nitro ? 0.7 : 0)) * (1 - 0.12 * R), h = this.heading + this.orbit + R * (g.car.dims.exhausts.some((e) => e[0] < 0) ? 1 : -1) * (0.42 + 0.2 * Math.sin(this.swing * 0.7)), pit = clamp((close ? 0.17 : 0.23) - 0.13 * R + this.orbitPitch, 0.03, 1.3), look = this.c.set(p.x + Math.sin(g.yaw) * (0.8 - 1.9 * R), this.y + F[2] - (close ? 0.1 : 0), p.z + Math.cos(g.yaw) * (0.8 - 1.9 * R)), dir = this.b.set(-Math.sin(h) * Math.cos(pit), Math.sin(pit), -Math.cos(h) * Math.cos(pit)), want = Math.max(1.6, probe(look, dir, len + 0.3) - 0.3); this.dist = this.snap ? want : want < this.dist ? lerp(this.dist, want, 1 - Math.exp(-dt * 30)) : lerp(this.dist, want, 1 - Math.exp(-dt * 4));
-      cam.position.copy(look).addScaledVector(dir, this.dist); if (p.y > -0.5) cam.position.y = Math.max(cam.position.y, groundY(cam.position.x, cam.position.z) + 0.35); cam.up.set(Math.cos(h) * clamp(g.drift, -0.6, 0.6) * 0.07, 1, -Math.sin(h) * clamp(g.drift, -0.6, 0.6) * 0.07); cam.lookAt(look); fov += clamp(g.speed * 0.24, 0, 17) + (g.nitro ? 7 : 0) + 9 * R;
+      const close = this.mode === 1, F = fitOf(g.car), len = (F[close ? 1 : 0] + g.speed * (close ? 0.012 : 0.026) + (g.nitro ? 0.7 : 0)), h = this.heading + this.orbit, pit = clamp((close ? 0.17 : 0.23) + this.orbitPitch, 0.03, 1.3), look = this.c.set(p.x + Math.sin(g.yaw) * 0.8, this.y + F[2] - (close ? 0.1 : 0), p.z + Math.cos(g.yaw) * 0.8), dir = this.b.set(-Math.sin(h) * Math.cos(pit), Math.sin(pit), -Math.cos(h) * Math.cos(pit)), want = Math.max(1.6, probe(look, dir, len + 0.3) - 0.3); this.dist = this.snap ? want : want < this.dist ? lerp(this.dist, want, 1 - Math.exp(-dt * 30)) : lerp(this.dist, want, 1 - Math.exp(-dt * 4));
+      cam.position.copy(look).addScaledVector(dir, this.dist); if (p.y > -0.5) cam.position.y = Math.max(cam.position.y, groundY(cam.position.x, cam.position.z) + 0.35); cam.up.set(Math.cos(h) * clamp(g.drift, -0.6, 0.6) * 0.07, 1, -Math.sin(h) * clamp(g.drift, -0.6, 0.6) * 0.07); cam.lookAt(look); fov += clamp(g.speed * 0.24, 0, 17) + (g.nitro ? 7 : 0);
     } else if (this.mode < 4) {
-      const D = g.car.dims.driver, H = g.car.dims.hood, hood = this.mode === 2, at = this.c.set(hood ? H[0] : D[0], hood ? H[1] : D[1] + 0.02, hood ? H[2] : D[2] - 0.02).applyQuaternion(g.quat); cam.position.copy(p).add(at); const yaw = this.orbit - clamp(g.drift, -0.9, 0.9) * (hood ? 0.25 : 0.4), look = this.b.set(Math.sin(yaw), -0.055 - this.orbitPitch * 0.5, Math.cos(yaw)).applyQuaternion(g.quat); cam.up.set(0, 1, 0).applyQuaternion(g.quat); cam.lookAt(this.c.copy(cam.position).add(look)); fov += (hood ? 6 : 4) + 5 * g.roar + clamp(g.speed * 0.2, 0, 14) + (g.nitro ? 5 : 0);
+      const D = g.car.dims.driver, H = g.car.dims.hood, hood = this.mode === 2, at = this.c.set(hood ? H[0] : D[0], hood ? H[1] : D[1] + 0.02, hood ? H[2] : D[2] - 0.02).applyQuaternion(g.quat); cam.position.copy(p).add(at); const yaw = this.orbit - clamp(g.drift, -0.9, 0.9) * (hood ? 0.25 : 0.4), look = this.b.set(Math.sin(yaw), -0.055 - this.orbitPitch * 0.5, Math.cos(yaw)).applyQuaternion(g.quat); cam.up.set(0, 1, 0).applyQuaternion(g.quat); cam.lookAt(this.c.copy(cam.position).add(look)); fov += (hood ? 6 : 4) + clamp(g.speed * 0.2, 0, 14) + (g.nitro ? 5 : 0);
     } else {
       this.trackT -= dt; const d = this.track.distanceTo(p); if (this.snap || this.trackT <= 0 || d > 62) { this.trackT = 9; const v = g.speed > 3 ? this.b.copy(g.vel).normalize() : fwd, side = Math.random() < 0.5 ? 1 : -1, low = Math.random(), ahead = this.track.set(p.x + v.x * clamp(g.speed * 1.5, 7, 38) + v.z * side * (4.5 + low * 4), 0, p.z + v.z * clamp(g.speed * 1.5, 7, 38) - v.x * side * (4.5 + low * 4)); ahead.y = (p.y < -1 ? p.y : Math.max(groundY(ahead.x, ahead.z), p.y > 2 ? p.y : -99)) + 0.55 + low * 2; const from = this.c.set(p.x, p.y + 1, p.z), dir = this.b.copy(ahead).sub(from), L = dir.length(); dir.normalize(); const free = probe(from, dir, L); if (free < L) ahead.copy(from).addScaledVector(dir, Math.max(2.5, free - 0.5)); }
-      cam.position.copy(this.track); cam.up.set(0, 1, 0); cam.lookAt(this.c.set(p.x, p.y + 0.7, p.z)); fov = clamp((2 * Math.atan((3.4 * fitOf(g.car)[0]) / 6.1 / Math.max(3, cam.position.distanceTo(p))) * 180) / Math.PI, 13, 62) * (1 - 0.14 * g.roar);
+      cam.position.copy(this.track); cam.up.set(0, 1, 0); cam.lookAt(this.c.set(p.x, p.y + 0.7, p.z)); fov = clamp((2 * Math.atan((3.4 * fitOf(g.car)[0]) / 6.1 / Math.max(3, cam.position.distanceTo(p))) * 180) / Math.PI, 13, 62);
     }
     this.shake *= Math.exp(-dt * 5); const sk = (this.shake + (this.mode < 4 && !g.foot ? clamp((g.speed - 25) / 60, 0, 0.35) * 0.12 + (g.nitro ? 0.09 : 0) : 0)) * S.shake; if (sk > 0.001) { const t = this.t * 31; cam.position.x += Math.sin(t * 1.3) * sk * 0.06; cam.position.y += Math.sin(t * 1.7 + 2) * sk * 0.06; cam.rotateZ(Math.sin(t * 1.1) * sk * 0.012); }
     this.fov = this.snap ? fov : lerp(this.fov, fov, 1 - Math.exp(-dt * (this.mode === 4 ? 9 : 4.5))); if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); } this.snap = false;
   }
+}
+
+/** Every anti-lag bang punches the camera: a short knock back, up and to a random side that springs back before the next one. Nothing else drives it. */
+export class BangKick {
+  private p = [0, 0, 0]; private v = [0, 0, 0];
+  /** How far it is off its rest, about 1 at the peak of a strong bang. */ get level() { return Math.hypot(...this.p); }
+  hit(k: number, side = Math.random() * 2 - 1) { const to = [side * 0.7, 0.75, 1]; for (let i = 0; i < 3; i++) this.v[i] = clamp(this.v[i] + to[i] * k * 52, -70, 70); }
+  reset() { this.p.fill(0); this.v.fill(0); }
+  update(dt: number) { for (let n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; n > 0; n--) for (let i = 0; i < 3; i++) { this.v[i] += (-1156 * this.p[i] - 24 * this.v[i]) * h; this.p[i] += this.v[i] * h; } if (this.level < 0.001 && Math.hypot(...this.v) < 0.05) this.reset(); }
+  apply(cam: THREE.PerspectiveCamera, k: number) { if (k <= 0 || !this.level) return; const [x, y, z] = this.p; cam.translateX(x * k * 0.05); cam.translateY(y * k * 0.04); cam.translateZ(z * k * 0.16); cam.rotateX(y * k * 0.016); cam.rotateZ(-x * k * 0.026); }
 }
 
 /**
@@ -66,10 +75,10 @@ export class CrashCam {
 
 /** Free orbit used by menus and photo mode. Every menu page has its own framing; the player can drag and zoom from there. */
 export class OrbitCam {
-  private yaw = 0.6; private pitch = 0.12; private dist = 7; private at = V(); private goal = { yaw: 0.6, pitch: 0.12, dist: 7, x: 0, y: 0.7, z: 0, fov: 40 }; /** Where the car sits: the lens is moved so it lands in the middle of the part of the screen the menus leave free. */ off = { x: 0, y: 0, zoom: 1 }; private sx = 0; private sy = 0; private zoom = 1; /** 0..1, see CamTarget.roar */ roar = 0; private fov = 40; spin = 0;
+  private yaw = 0.6; private pitch = 0.12; private dist = 7; private at = V(); private goal = { yaw: 0.6, pitch: 0.12, dist: 7, x: 0, y: 0.7, z: 0, fov: 40 }; /** Where the car sits: the lens is moved so it lands in the middle of the part of the screen the menus leave free. */ off = { x: 0, y: 0, zoom: 1 }; private sx = 0; private sy = 0; private zoom = 1; private fov = 40; spin = 0;
   frame(g: Partial<OrbitCam['goal']>, cut = false) { Object.assign(this.goal, g); if (cut) { const o = this.goal; this.yaw = o.yaw; this.pitch = o.pitch; this.dist = o.dist; this.at.set(o.x, o.y, o.z); this.fov = o.fov; this.sx = this.off.x; this.sy = this.off.y; this.zoom = this.off.zoom; } }
   update(cam: THREE.PerspectiveCamera, dt: number, dx: number, dy: number, wheel: number, floor: number, probe?: Probe) {
     const o = this.goal, k = 1 - Math.exp(-dt * 5); o.yaw += -dx * 0.006 + this.spin * dt; o.pitch = clamp(o.pitch + dy * 0.005, -0.12, 1.35); o.dist = clamp(o.dist * (1 + wheel * 0.09), 1.1, 20); this.yaw += (o.yaw - this.yaw) * (dx ? 0.6 : k); this.pitch += (o.pitch - this.pitch) * (dy ? 0.6 : k); this.dist += (o.dist - this.dist) * k; this.at.lerp(new THREE.Vector3(o.x, o.y, o.z), k); this.sx += (this.off.x - this.sx) * k; this.sy += (this.off.y - this.sy) * k; this.zoom += (this.off.zoom - this.zoom) * k; this.fov += (o.fov - this.fov) * k;
-    const R = this.roar, pit = this.pitch - 0.05 * R, dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(pit), Math.sin(pit), Math.cos(this.yaw) * Math.cos(pit)), far = this.dist * this.zoom * (1 - 0.14 * R), d = probe ? Math.max(0.8, Math.min(far, probe(this.at, dir, far + 0.3) - 0.3)) : far; cam.position.copy(this.at).addScaledVector(dir, d); cam.position.y = Math.max(cam.position.y, floor + 0.22); cam.up.set(0, 1, 0); cam.lookAt(this.at); cam.fov = this.fov + 5 * R; cam.updateProjectionMatrix(); cam.projectionMatrix.elements[8] = this.sx; cam.projectionMatrix.elements[9] = this.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); // off-centre lens keeps the car clear of the menus
+    const pit = this.pitch, dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(pit), Math.sin(pit), Math.cos(this.yaw) * Math.cos(pit)), far = this.dist * this.zoom, d = probe ? Math.max(0.8, Math.min(far, probe(this.at, dir, far + 0.3) - 0.3)) : far; cam.position.copy(this.at).addScaledVector(dir, d); cam.position.y = Math.max(cam.position.y, floor + 0.22); cam.up.set(0, 1, 0); cam.lookAt(this.at); cam.fov = this.fov; cam.updateProjectionMatrix(); cam.projectionMatrix.elements[8] = this.sx; cam.projectionMatrix.elements[9] = this.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); // off-centre lens keeps the car clear of the menus
   }
 }

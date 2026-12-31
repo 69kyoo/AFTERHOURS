@@ -19,11 +19,11 @@ export type Action = keyof typeof ACTIONS;
 export type Bindings = Record<Action, string>;
 export const defaultBindings = () => Object.fromEntries(Object.entries(ACTIONS).map(([k, v]) => [k, v[1]])) as Bindings;
 
-export interface Settings { quality: Tier | 'auto'; auto: Tier; resolution: number; mirror: 'preset' | 'on' | 'off'; bloom: boolean; ghost: boolean; crt: boolean; fov: number; shake: number; /** How much the camera reacts to a loud engine, 0..1. */ revCam: number; speedBlur: number; crashCam: boolean; kmh: boolean; names: boolean; perf: boolean; track: number; vol: Volumes; keys: Bindings; server: string }
+export interface Settings { quality: Tier | 'auto'; auto: Tier; resolution: number; mirror: 'preset' | 'on' | 'off'; bloom: boolean; ghost: boolean; crt: boolean; fov: number; shake: number; speedBlur: number; crashCam: boolean; kmh: boolean; names: boolean; perf: boolean; track: number; vol: Volumes; keys: Bindings; server: string }
 const KEY = 'afterhours.settings';
 /** Players who ask their system for less motion start with a steady camera. They can still turn it up. */
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DEF = (): Settings => ({ quality: 'auto', auto: 'medium', resolution: 1, mirror: 'preset', bloom: true, ghost: false, crt: false, fov: 64, shake: CALM ? 0 : 0.7, revCam: CALM ? 0 : 1, speedBlur: 0.7, crashCam: true, kmh: true, names: true, perf: false, track: 1, vol: { master: 0.8, engine: 0.9, effects: 0.9, ambience: 0.6, music: 0.3 }, keys: defaultBindings(), server: '' });
+const DEF = (): Settings => ({ quality: 'auto', auto: 'medium', resolution: 1, mirror: 'preset', bloom: true, ghost: false, crt: false, fov: 64, shake: CALM ? 0 : 0.7, speedBlur: 0.7, crashCam: true, kmh: true, names: true, perf: false, track: 1, vol: { master: 0.8, engine: 0.9, effects: 0.9, ambience: 0.6, music: 0.3 }, keys: defaultBindings(), server: '' });
 function load(): Settings { const d = DEF(); try { const r = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { ...d, ...r, vol: { ...d.vol, ...r.vol }, keys: { ...d.keys, ...r.keys } }; } catch { return d; } }
 export const useSettings = create<Settings & { set: (p: Partial<Settings>) => void; reset: () => void }>((set) => ({ ...load(), set: (p) => set(p), reset: () => set({ ...DEF(), auto: useSettings.getState().auto }) }));
 useSettings.subscribe((s) => { try { const { set: _s, reset: _r, ...d } = s; localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* private mode */ } });

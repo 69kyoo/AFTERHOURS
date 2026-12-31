@@ -42,7 +42,8 @@ Plain three.js with React only for menus. React Three Fiber and Drei were consid
 - Crash cinematics: `Game.watchCrash` compares speed with the last 8 ticks and starts `CrashCam` above a 9 m/s loss. Offline the frame time fed to the simulation is scaled down for slow motion. Online the server owns time, so only the camera changes.
 - Each vehicle's collision shape and door position come from `shared/sim/hull.ts`. The rider's poses on the scooter are in `character/rider.ts`.
 - Tuning fields are declared once in `FIELDS` (`shared/build.ts`). `offers` decides which ones make sense on a build, `tune` turns them into physics numbers, `dyno` turns those into the garage's curve, and `SETUPS` are plain sets of values. Anti-lag boost runs in the shared simulation; when each bang goes off, its sound and its flame are worked out in `Actor` from replicated state and the build, so other players see them without extra traffic.
-- `Actor.roar` (0 to 1) is how loudly an engine is being revved at a standstill. `CameraRig`, `OrbitCam` and `Game.tickFrame` turn it into movement, scaled by the "Loud engine" and "Camera shake" settings.
+- `Actor.roar` (0 to 1) is how loudly an engine is being revved at a standstill. It shakes the body, the rev counter and the haze behind the car, never the camera.
+- `BangKick` (in `cameras.ts`) is a spring that every anti-lag bang of your own car hits through `FxContext.jolt`, on the street and in the garage. It is the only thing an engine does to the camera, scaled by "Camera shake". Ordinary backfires do not reach it.
 - Every menu page leaves an empty `[data-stage]` box. `Game.stage` measures it and shifts the lens so the car sits in its middle, at any window size.
 - Garage camera angles, and which part goes to which angle, are data in `game/views.ts`.
 - Trees are instanced meshes near the camera, then one-quad impostors baked from the same meshes. Wind is in the vertex shader.
