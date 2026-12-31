@@ -47,7 +47,7 @@ As of 2026-12-28.
 
 ## Tested
 
-- `npm test`: 196 tests over physics, modelled parts, opening panels on every car, build validation, tuning trade-offs, setups, audio levels and differences between cars, API, sync, reconnection, input flooding, origins and performance budgets.
+- `npm test`: 219 tests over physics, modelled parts, car bodies against their measured outlines, opening panels on every car, build validation, tuning trade-offs, setups, audio levels and differences between cars, API, sync, reconnection, input flooding, origins and performance budgets.
 - `npm run test:browser`, in real Chrome windows on the production build: every screen, four players seeing each other move, smoke, honk, repaint and reconnect (stopped cars agree within 2 cm), sound starting only after a click, saving across reloads, rebinding, accounts, photo mode, the tuning shop, turbo parts, bangs per second against the slider, the loud engine camera, opening panels, the x-ray, custom flames, offline driving, every garage camera, and crash cinematics offline and online.
 - `npm run perf`: 16 players in one street, 15 of them bots.
 

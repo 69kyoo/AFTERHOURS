@@ -1,5 +1,7 @@
 import type { CarId } from '@shared/cars.ts';
+import { CARS } from '@shared/cars.ts';
 import { OWN, type Own } from './faces.ts';
+import { FORMS } from './forms.ts';
 type Pt = [number, number];
 /** Ids whose body comes from the car generator in body.ts. Vans, the bus and the scooter have builders of their own. */
 export type ShapeId = Exclude<CarId, 'kurier' | 'bardi' | 'gls' | 'hajdu' | 'villam'>;
@@ -50,6 +52,11 @@ export const SHAPES: Record<ShapeId, Shape> = {
   lada: { ohF: 0.66, ohR: 1.061, hoodF: 0.87, cowlY: 0.96, deckY: 0.96, tailY: 0.945, roofY: 1.435, arch: 0.015, cowlZ: 0.6, roofF: 0.14, roofR: -0.94, deckZ: -1.32, taperF: 0.02, taperR: 0.025, roundF: 0.03, roundR: 0.03, rakeF: 0.0, rakeR: 0.0, roofW: 0.75, doors: 4, bPillar: true, crown: 0.02, lamp: 'own', tail: 'own', grille: 'own', own: OWN.lada, side: [[0.06, 0.14], [0.155, 0.46], [0.5, 0.86]], pillars: ['paint', 'black', 'paint', 'paint'], frame: 'paint', rear: [0.86, 0.07, 0.86], seats: '#5a4636', wrapF: [[0, -0.09], [0.012, -0.09], [0.012, -0.27], [0, -0.27]], wrapR: [[0, -0.13], [0.012, -0.13], [0.012, -0.34], [0, -0.34]] },
   astra: { ohF: 0.8, ohR: 0.696, hoodF: 0.78, cowlY: 0.97, deckY: 1.03, tailY: 1.01, roofY: 1.42, arch: 0.045, cowlZ: 0.92, roofF: 0.24, roofR: -1.46, deckZ: -1.83, taperF: 0.08, taperR: 0.06, roundF: 0.2, roundR: 0.13, rakeF: 0.12, rakeR: 0.05, roofW: 0.7, doors: 4, bPillar: true, crown: 0.045, lamp: 'own', tail: 'own', grille: 'own', own: OWN.astra, hatch: true, side: [[0.05, 0.385], [0.41, 0.665], [0.69, 0.82]], pillars: ['paint', 'black', 'black', 'paint'], frame: 'paint', rear: [0.8, 0.06, 0.86], moulding: [0.46, 0.51], wrapF: [[0, -0.05], [0.3, -0.03], [0.2, -0.16], [0, -0.24]], wrapR: [[0, -0.06], [0.1, -0.04], [0.14, -0.25], [0.1, -0.42], [0, -0.43]] },
 };
+// Where a car has been measured, its lengths and heights come from the drawing.
+for (const id of Object.keys(FORMS) as (keyof typeof FORMS)[]) {
+  const f = FORMS[id], ax = CARS[id].wheelbase / 2, q = (n: number) => n / 100;
+  Object.assign(SHAPES[id], { ohF: q(Math.max(...f.nose.map((p) => p[1]))) - ax, ohR: -q(Math.min(...f.tail.map((p) => p[1]))) - ax, hoodF: q(f.hf) + 0.035, tailY: q(f.tf + (f.lampR ?? 0)) + 0.02, cowlY: q(f.belt[0][1]) + 0.03, deckY: q(f.belt[f.belt.length - 1][1]) + 0.03, roofY: q(Math.max(...f.roof.map((p) => p[1]))), cowlZ: q(f.ws[1]), deckZ: q(f.rs[1]), roofF: q(f.ws[2]), roofR: q(f.rs[2]) });
+}
 
 /** Where the painter draws things on the nose and tail, so the mesh can recess grilles and give lamps real lenses in the same place. */
 export const MOUTH = { y: [0.27, 0.23, 0.2, 0.2], h: [0.12, 0.2, 0.25, 0.24], w: [0.9, 1.06, 1.12, 0.98] };
@@ -71,7 +78,7 @@ export const LAMPS: Record<Shape['lamp'], { poly: Pt[]; bulbs: [number, number, 
 };
 const box = (x: number, y: number, W: number, H: number): Pt[] => [[x, y], [x + W, y], [x + W, y + H], [x, y + H]], disc = (x: number, y: number, q: number): Pt[] => Array.from({ length: 14 }, (_, i) => [x + Math.cos((i / 14) * 6.2832) * q, y + Math.sin((i / 14) * 6.2832) * q]);
 /** Tail lamp outlines relative to 7 cm below the boot edge. */
-export const TAILS: Record<Shape['tail'] | 'bar', Pt[][]> = { quad: [disc(0.7, -0.105, 0.09), disc(0.47, -0.105, 0.077)], block: [box(0.56, -0.24, 0.27, 0.2)], corner: [box(0.45, -0.17, 0.38, 0.14)], wide: [box(0.3, -0.15, 0.53, 0.115)], rally: [box(0.44, -0.17, 0.4, 0.13)], ribbed: [box(0.42, -0.18, 0.43, 0.15)], post: [[[0.69, -0.03], [0.775, -0.03], [0.79, -0.46], [0.61, -0.46], [0.63, -0.25]]], drop: [[[0.5, -0.03], [0.8, 0.03], [0.82, -0.24], [0.68, -0.21], [0.54, -0.11]]], pillar: [box(0.56, -0.2, 0.2, 0.2)], wedge: [[[0.5, -0.03], [0.84, -0.01], [0.85, -0.25], [0.66, -0.25], [0.53, -0.16]]], own: [], bar: [box(0.03, -0.145, 0.79, 0.11)] };
+export const TAILS: Record<Shape['tail'] | 'bar', Pt[][]> = { quad: [disc(0.7, -0.105, 0.09), disc(0.47, -0.105, 0.077)], block: [box(0.56, -0.28, 0.27, 0.3)], corner: [box(0.45, -0.17, 0.38, 0.14)], wide: [box(0.3, -0.15, 0.53, 0.115)], rally: [box(0.44, -0.17, 0.4, 0.13)], ribbed: [box(0.42, -0.18, 0.43, 0.15)], post: [[[0.69, -0.03], [0.775, -0.03], [0.785, -0.36], [0.62, -0.36], [0.64, -0.2]]], drop: [[[0.5, -0.03], [0.8, 0.03], [0.82, -0.24], [0.68, -0.21], [0.54, -0.11]]], pillar: [box(0.56, -0.2, 0.2, 0.2)], wedge: [[[0.5, -0.03], [0.84, -0.01], [0.85, -0.25], [0.66, -0.25], [0.53, -0.16]]], own: [], bar: [box(0.03, -0.145, 0.79, 0.11)] };
 /** The same for one car: its own drawing where it has one. */
 export const lampOf = (s: Shape): { polys: Pt[][]; bulbs: [number, number, number][] } => (s.own ? { polys: s.own.lamps, bulbs: s.own.bulbs } : { polys: [LAMPS[s.lamp].poly], bulbs: LAMPS[s.lamp].bulbs });
 export const tailOf = (s: Shape, style: Shape['tail'] | 'bar') => (style === 'own' && s.own ? s.own.tails : TAILS[style]);

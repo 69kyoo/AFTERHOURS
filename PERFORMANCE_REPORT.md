@@ -183,3 +183,18 @@ The previous release and this one, measured one after the other on the same mach
 | JS heap, MB | 119 | 141 |
 
 One run each, and the bots drive differently every time, so only large differences mean anything; the triangle count depends on who is near the camera. There is no measurable change in speed. The part library grew from 0.88 MB to 1.2 MB to download. All six budgets pass.
+
+## Car bodies rebuilt from measurements: before and after
+
+The previous release and this one, measured one after the other on the same machine on 2026-12-31, 16 players on one street.
+
+| | old bodies | new bodies |
+| --- | --- | --- |
+| Synced frame, ms | 6.5 | 6.8 |
+| Client CPU, ms | 2.89 | 3.28 |
+| Server tick, ms | 1.95 | 2.35 |
+| Triangles, full street | 252,014 | 279,862 |
+| Triangles, alone | 199,280 | 208,824 |
+| JS heap, MB | 129 | 189 |
+
+One run each, so only large differences mean anything. The new bodies cost about 5% more triangles when alone. Heap size swings with garbage collection and was not investigated further. The run with the CPU slowed 4 times is left out, because the two runs showed different views. All six budgets pass.

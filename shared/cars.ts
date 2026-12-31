@@ -96,7 +96,7 @@ export const CARS: Record<CarId, CarSpec> = {
   },
   stern: {
     id: 'stern', kind: 'car', name: 'MERCEDES 500 SEC', maker: 'Mercedes-Benz', blurb: 'Old-money V8 grand tourer. Heavy, lazy, endless torque and long smoky slides.',
-    drive: 'RWD', frontSplit: 0, mass: 1610, length: 4.62, width: 1.81, height: 1.33, wheelbase: 2.72, track: 1.52, wheelRadius: 0.33, frontBias: 0.54,
+    drive: 'RWD', frontSplit: 0, mass: 1610, length: 4.88, width: 1.83, height: 1.37, wheelbase: 2.84, track: 1.52, wheelRadius: 0.33, frontBias: 0.54,
     idle: 680, redline: 6600, torque: 480, curve: [0.65, 0.82, 0.93, 1, 1, 0.97, 0.9, 0.76],
     gears: [3.4, 2.05, 1.42, 1.06, 0.82], final: 3.1, turboGain: 0.08, spool: 1,
     steerMax: 0.76, steerRate: 4.8, gripF: 1.14, gripR: 1.04, slideR: 0.8, springHz: 1.8, damping: 0.42, brake: 1.1, drag: 0.44,

@@ -2,13 +2,14 @@ import type { VehicleBuild } from '@shared/build.ts';
 import { clamp, lerp } from '@shared/math.ts';
 import { Geo, type V3 } from '../render/geo.ts';
 import type { Shape } from './shapes.ts';
+import type { Outline } from './outline.ts';
 import { at, stamp, type Stamp } from './parts.ts';
 
 /** The surface functions of one car, as made in body.ts. */
 export interface Surface {
   b: VehicleBuild; sh: Shape; wb: number; w: number; zf: number; zr: number; Ra: number; R: number; sill: number; bF: number; bR: number; fine: boolean;
   ysh(z: number): number; sideX(z: number, y: number): number; xsh(z: number): number; warp(z: number, a: number, t: number): number; tOf(y: number, z: number): number; topY(z: number, a: number): number; halfW(z: number): number; roofTop(z: number): number;
-  beltX(z: number): number; wr: number; /** The Passat brings its own way round the corners. */ on?: (front: boolean, s: number, y: number, off?: number) => V3;
+  beltX(z: number): number; wr: number; /** Way round the corners, by distance from the middle. */ on?: (front: boolean, s: number, y: number, off?: number) => V3; /** The measured outline, for every car but the Passat. */ form: Outline | null;
 }
 /** Parts that stay on the body, and parts that move with a panel. */
 export interface Kit { fixed: Geo; hood: Geo; boot: Geo; left: Geo; right: Geo }
@@ -36,7 +37,7 @@ export function fitKit(S: Surface): Kit {
     put(K.fixed, 'of', { map: (x, y, z) => { const z0 = rr * Math.cos(Math.PI * (1 - z)), y0 = Math.max(sill, R + Math.sqrt(Math.max(0, Ra * Ra - z0 * z0))), l = Math.hypot(z0, y0 - R), q = a + z0 + (z0 / l) * y, h = y0 + ((y0 - R) / l) * y; return [s * (S.sideX(q, h) + x), h, q]; } });
   }
   // Mirrors ride on the front doors.
-  for (const s of [1, -1]) { const z = sh.cowlZ - 0.12; put(s > 0 ? K.left : K.right, `mr_${v.mirrors}`, { m: at(s * (S.beltX(z) - 0.004), S.ysh(z) + 0.012, z, 0, 0, 0, [s, 1, 1]), look: S.fine && !v.mirrors ? { paint: { hex: '#e6eaf2', gloss: 1 } } : undefined }); }
+  for (const s of [1, -1]) { const z = (S.form?.f.mirror ?? sh.cowlZ - 0.09) - 0.03; put(s > 0 ? K.left : K.right, `mr_${v.mirrors}`, { m: at(s * (S.beltX(z) - 0.004), S.ysh(z) + 0.012, z, 0, 0, 0, [s, 1, 1]), look: S.fine && !v.mirrors ? { paint: { hex: '#e6eaf2', gloss: 1 } } : undefined }); }
   if (v.hood) { const L = zf - sh.cowlZ, k = Math.min(1, L / 1.15), zc = lerp(sh.cowlZ, zf, v.hood === 2 ? 0.44 : 0.46); put(K.hood, `hd_${v.hood}`, { map: (x, y, z) => { const q = zc + z * k, X = x * Math.min(1, w / 0.86); return [X, S.topY(q, Math.abs(X) / S.xsh(q)) + y + 0.009, S.warp(q, Math.abs(X) / S.xsh(q), 1)]; } }); }
   if (v.roof === 1) put(K.fixed, 'rf_1', { map: (x, y, z) => { const q = sh.roofF - 0.24 + z; return [x, S.roofTop(q) - 0.05 * Math.abs(x / S.wr) ** 3 + y, q]; } });
   if (v.roof === 2) { const len = sh.roofF - sh.roofR - 0.12, zc = (sh.roofF + sh.roofR) / 2, y0 = S.roofTop(zc) - 0.012, k = Math.min(1, S.wr / 0.56); put(K.fixed, 'rf_2', { map: (x, y, z) => [x * k, y0 + y, zc + (Math.abs(z) > 0.3 || Math.abs(x) > 0.41 ? z * len : z * Math.min(len, 1))] }); }

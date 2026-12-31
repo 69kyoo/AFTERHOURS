@@ -8,6 +8,7 @@ import { BTN, NO_INPUT } from '@shared/sim/input.ts';
 import { rawBody } from '../client/src/car/body.ts';
 import { rawBoxy } from '../client/src/car/boxy.ts';
 import { buildMech, buildScooterMech, type Mech } from '../client/src/car/mech.ts';
+import { FORMS } from '../client/src/car/forms.ts';
 import { carve, PANEL, panelsOf } from '../client/src/car/panels.ts';
 import { part, partNames, setParts } from '../client/src/car/parts.ts';
 import { focusOf, hasXray } from '../client/src/car/Works.ts';
@@ -60,5 +61,21 @@ describe('flames', () => {
   it('flame settings are only offered when there are flames, and builds from before them still load', () => {
     const b = showBuild('raijin'); b.v.antilag = 0; expect(offers(b, 'alStyle')).toBe(false); b.v.antilag = 2; b.v.alFlame = 1; expect(offers(b, 'alStyle')).toBe(true); expect(offers(b, 'alCore')).toBe(false); b.v.alColor = CUSTOM; expect(offers(b, 'alCore')).toBe(true); b.v.alFlame = 0; expect(offers(b, 'alStyle')).toBe(false); expect(offers(b, 'alFlame')).toBe(true);
     const old = JSON.parse(JSON.stringify(showBuild('raijin'))); for (const k of ['alStyle', 'alLength', 'alCore', 'alEdge', 'alLinger', 'alSparks', 'alSmoke']) delete old.v[k]; const n = sanitizeBuild(old); expect(n.v.alStyle).toBe(0); expect(n.v.alLength).toBe(1); expect(n.v.alCore).toMatch(/^#/);
+  });
+});
+
+describe('shape of the real car', () => {
+  const ids = Object.keys(FORMS) as (keyof typeof FORMS)[];
+  it('covers every car body that is generated', () => { expect(ids.length).toBe(22); });
+  it.each(ids)('%s keeps to its measured outline', (id) => {
+    const b = showBuild(id); b.v = { ...b.v, frontBumper: 0, rearBumper: 0, hood: 0, roof: 0, spoiler: 0, widebody: 0 };
+    const f = FORMS[id], raw = rawBody(b, 1), O = raw.surf!.form!, { p, idx } = raw.shell;
+    // Highest point of the finished mesh over the centre line at z.
+    const height = (z: number) => { let y = 0; for (let t = 0; t < idx.length; t += 3) for (let e = 0; e < 3; e++) { const a = idx[t + e] * 3, c = idx[t + ((e + 1) % 3)] * 3, d = (p[a + 2] - z) * (p[c + 2] - z); if (d > 0 || p[a + 2] === p[c + 2]) continue; const k = (z - p[a + 2]) / (p[c + 2] - p[a + 2]); if (Math.abs(p[a] + (p[c] - p[a]) * k) < 0.12) y = Math.max(y, p[a + 1] + (p[c + 1] - p[a + 1]) * k); } return y; };
+    for (const v of p) if (!Number.isFinite(v)) throw new Error(`${id}: a corner is not a number`);
+    for (const [z, y] of f.roof.slice(1, -1)) expect(Math.abs(height(z / 100) - y / 100), `roof at ${z}`).toBeLessThan(0.035);
+    for (const [z, y] of f.hood.slice(1, -1)) expect(Math.abs(height(z / 100) - y / 100), `bonnet at ${z}`).toBeLessThan(0.035);
+    const zs = Array.from({ length: p.length / 3 }, (_, i) => p[i * 3 + 2]); expect(Math.abs(Math.max(...zs) - O.zf)).toBeLessThan(0.06); expect(Math.abs(Math.min(...zs) - O.zr)).toBeLessThan(0.06);
+    expect(Math.abs(O.zf - O.zr - CARS[id].length), 'length').toBeLessThan(0.16); expect(Math.abs(Math.max(...f.roof.map((q) => q[1])) / 100 - CARS[id].height), 'height').toBeLessThan(0.09);
   });
 });

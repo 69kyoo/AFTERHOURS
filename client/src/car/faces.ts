@@ -138,7 +138,7 @@ export const OWN = {
     side: (f) => { const { a } = f; a.strokeStyle = 'rgba(8,6,16,0.45)'; a.lineWidth = 0.012; a.beginPath(); a.moveTo(0.3, 0.735); a.lineTo(f.L - 0.25, 0.79); a.stroke(); a.strokeStyle = 'rgba(255,255,255,0.25)'; a.beginPath(); a.moveTo(0.3, 0.747); a.lineTo(f.L - 0.25, 0.802); a.stroke(); lipLine(f, 0.42); f.text('R', f.wheelF + f.Ra + 0.09, 0.62, 0.055, '#d4d7e0', 'italic 900'); },
   },
   lada: {
-    lamps: [box(0.4, -0.215, 0.26, 0.19)], bulbs: [[0.53, -0.12, 0.08]], hole: [0.355, 0.27, 0.01], mouth: [0.24, 0, 0], plateF: 0.235, plateR: 0.62, bulge: 0.012,
+    lamps: [box(0.4, -0.215, 0.26, 0.19)], bulbs: [[0.53, -0.12, 0.08]], hole: [0.355, 0.27, 0.01], mouth: [0.24, 0, 0], plateF: 0.345, plateR: 0.62, bulge: 0.012,
     tails: [box(0.33, -0.27, 0.4, 0.21)],
     front(k) { k.one(sym([[0.39, 0.015], [0.39, -0.29]]), CHROME); const q = sym([[0.355, -0.01], [0.355, -0.268]]); k.one(q, INK); k.inside(q, () => { k.bars(-0.355, 0.355, -0.27, -0.01, 22, 0.42, '#c2c6d0', true); }); k.area(box(0.675, -0.215, 0.075, 0.19), k.amber, 0.9, true); k.area(box(0.395, -0.24, 0.36, 0.018), CHROME); bumper(k, -0.47, 0.76); },
     rear(k) { k.area(box(0.335, -0.265, 0.12, 0.2), k.clear); k.area(box(0.6, -0.265, 0.125, 0.2), k.amber, 0.9, true); k.area(box(0.46, -0.17, 0.135, 0.105), k.bright, 1); k.line([[0.457, -0.265], [0.457, -0.065]], 0.007, '#08060c'); k.line([[0.597, -0.265], [0.597, -0.065]], 0.007, '#08060c'); k.line([[0.33, -0.05], [0.735, -0.05]], 0.01, CHROME); k.line([[0.33, -0.28], [0.735, -0.28]], 0.01, CHROME); bumper(k, -0.46, 0.76); },
