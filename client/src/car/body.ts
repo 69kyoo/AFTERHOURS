@@ -3,15 +3,15 @@ import type { VehicleBuild } from '@shared/build.ts';
 import { CARS } from '@shared/cars.ts';
 import { clamp, lerp, smoothstep } from '@shared/math.ts';
 import { Geo, type V3 } from '../render/geo.ts';
-import { ATLAS, REGION, SIDE_H, SWATCH } from './atlas.ts';
+import { ATLAS, REGION, SIDE_H as SIDE, SWATCH } from './atlas.ts';
 import { addBadges } from './badges.ts';
 import type { BoxSurface } from './boxy.ts';
 import { fitKit, fitTip, type Kit, type Surface } from './kit.ts';
 import { hasParts, stamp } from './parts.ts';
 import { fineCabin, fineDetails, fineRoof, fineSeats, fineShape } from './passat.ts';
-import { GRILLE, LAMPS, MOUTH, SHAPES, TAILS, type ShapeId } from './shapes.ts';
+import { holeOf, lampOf, mouthOf, SHAPES, tailOf, type ShapeId } from './shapes.ts';
 
-export { ATLAS, REGION, SIDE_H, SWATCH };
+export { ATLAS, REGION, SIDE as SIDE_H, SWATCH };
 const sw = (k: keyof typeof SWATCH): [number, number] => [(SWATCH[k] * 64 + 32) / ATLAS, 1 - 992 / ATLAS];
 
 export interface BodyDims { z0: number; z1: number; w: number; length: number; axF: number; axR: number; exhausts: V3[]; heads: V3[]; tails: V3[]; purge: V3[]; roofY: number; driver: V3; hood: V3; /** Steering wheel centre, tilt and size when it is not the car default. */ helm?: { at: V3; tilt: number; size: number } }
@@ -26,7 +26,7 @@ export function rawBody(b: VehicleBuild, lod: 0 | 1 | 2): RawBody {
   const zf = wb / 2 + sh.ohF, zr = -wb / 2 - sh.ohR, w = spec.width / 2, L = zf - zr;
   const kitF = v.frontBumper, kitR = v.rearBumper;
   const F = b.car === 'arany' ? fineShape(b) : null;
-  const sill = 0.2 - (v.skirts > 0 ? 0.02 : 0), bF = F?.bF ?? [0.22, 0.17, 0.14, 0.13][kitF], bR = F?.bR ?? [0.26, 0.2, 0.19, 0.27][kitR];
+  const up = sh.lift ?? 0, SIDE_H = sh.high ?? SIDE, sill = 0.2 + up - (v.skirts > 0 ? 0.02 : 0), bF = F?.bF ?? [0.22, 0.17, 0.14, 0.13][kitF] + up, bR = F?.bR ?? [0.26, 0.2, 0.19, 0.27][kitR] + up;
   const flare = [0.018, 0.055, 0.05][v.widebody], Ra = F?.Ra ?? R + 0.055;
   const g = new Geo(), glass = new Geo(), lights = new Geo(), inn = new Geo();
 
@@ -68,7 +68,7 @@ export function rawBody(b: VehicleBuild, lod: 0 | 1 | 2): RawBody {
   const Z = [...zs].sort((a, b) => a - b).filter((z, i, l) => i === 0 || z - l[i - 1] > (F ? 0.0025 : 0.012) || z === zf);
   const low = (z: number) => { let y = botAt(z); for (const a of archs) { const d = Math.abs(z - a); if (d < Ra) y = Math.max(y, R + Math.sqrt(Ra * Ra - d * d)); } return y; };
   // Openings in the nose get their own mesh lines so they can be pushed in. Sides share the rows, so the corners stay closed.
-  const top = sh.hoodF - 0.055, bot0 = low(zf), hF = ysh(zf) - bot0, holes = lod === 2 || F ? [] : [{ x: MOUTH.w[kitF] / 2 - 0.015, y0: MOUTH.y[kitF], y1: MOUTH.y[kitF] + MOUTH.h[kitF], d: 0.075 }, ...(GRILLE[sh.grille] && lod === 0 ? [{ x: GRILLE[sh.grille]![0], y0: top - GRILLE[sh.grille]![1], y1: top - GRILLE[sh.grille]![2], d: 0.03 }] : [])];
+  const top = sh.hoodF - 0.055, bot0 = low(zf), hF = ysh(zf) - bot0, mo = mouthOf(sh, kitF), hole = holeOf(sh), holes = lod === 2 || F ? [] : [...(mo.h > 0 ? [{ x: mo.w / 2 - 0.015, y0: mo.y, y1: mo.y + mo.h, d: 0.075 }] : []), ...(hole && lod === 0 ? [{ x: hole[0], y0: top - hole[1], y1: top - hole[2], d: 0.03 }] : [])];
   const merge = (must: number[], soft: number[], gap: number) => { const l = [...must]; for (const q of soft) if (!l.some((o) => Math.abs(o - q) < gap)) l.push(q); return l.sort((a, b) => a - b); };
   const inR: [number, number][] = holes.map((h) => [(h.y0 - bot0) / hF, (h.y1 - bot0) / hF]), edge = 0.018;
   const rows = merge([0, 1, ...inR.flatMap(([a, b]) => [a, a + edge, b - edge, b])], F ? [[0.05, 0.1, 0.17, 0.26, 0.36, 0.45, 0.53, 0.6, 0.66, 0.73, 0.8, 0.86, 0.91, 0.95, 0.98], [0.08, 0.2, 0.36, 0.55, 0.66, 0.8, 0.9, 0.97], [0.3, 0.62, 0.86]][lod] : [[0.07, 0.15, 0.27, 0.4, 0.53, 0.64, 0.7, 0.78, 0.86, 0.93, 0.975], [0.2, 0.5, 0.66, 0.72, 0.85, 0.94], [0.55]][lod], lod ? 0.05 : 0.022);
@@ -97,12 +97,12 @@ export function rawBody(b: VehicleBuild, lod: 0 | 1 | 2): RawBody {
       const cx = P.reduce((a, p) => a + p[0], 0) / P.length, cy = P.reduce((a, p) => a + p[1], 0) / P.length, ring = lod ? [0, 0.8, 1] : [0, 0.5, 0.82, 0.95, 1];
       for (const s of [1, -1]) for (const [out, extra, uv] of [[g, 0, (x: number, y: number) => uvFace(front, x, y)], [lights, 0.004, maskUv(front)]] as const) { out.color('#ffffff', 1); out.grid(P.length, ring.length - 1, (i, j) => { const p = P[i % P.length], k = ring[j], y = y0 + lerp(cy, p[1], k), X = sideX(z0, y), x = Math.min(lerp(cx, p[0], k), X * 0.985); return [s * x, y, warp(z0, x / X, tOf(y, z0)) + d * (bulge * (1 - k ** 4) - 0.003 * k ** 8 + extra + (k < 1 ? 0.004 : 0)), ...uv(s * x, y)]; }, (s > 0) !== front); }
     };
-    lens(true, LAMPS[sh.lamp].poly, top, sh.lamp === 'classic' ? 0.012 : 0.022); const ts = v.taillights === 1 ? 'quad' : v.taillights === 2 ? 'bar' : sh.tail; for (const p of TAILS[ts]) lens(false, p, sh.tailY - 0.07, 0.016);
+    for (const p of lampOf(sh).polys) lens(true, p, top, sh.own?.bulge ?? (sh.lamp === 'classic' ? 0.012 : 0.022)); const ts = v.taillights === 1 ? 'quad' : v.taillights === 2 ? 'bar' : sh.tail; for (const p of tailOf(sh, ts)) lens(false, p, sh.tailY - 0.07, 0.016);
   }
 
   // Underside and wheel wells
   g.at = sw('dark'); g.color('#ffffff', 0.05);
-  g.quad([-w * 0.8, 0.24, zr + 0.2], [w * 0.8, 0.24, zr + 0.2], [w * 0.8, 0.24, zf - 0.25], [-w * 0.8, 0.24, zf - 0.25]); g.idx.push(...g.idx.slice(-6).reverse());
+  const under = 0.24 + up; g.quad([-w * 0.8, under, zr + 0.2], [w * 0.8, under, zr + 0.2], [w * 0.8, under, zf - 0.25], [-w * 0.8, under, zf - 0.25]); g.idx.push(...g.idx.slice(-6).reverse());
   for (const a of archs) for (const s of [1, -1]) {
     const r = F ? Ra - 1e-5 : reach(sill), n = nA;
     g.grid(n, 1, (i, j) => { const z = a - r * Math.cos((i / n) * Math.PI), y = low(z); return [s * (j ? w * 0.45 : sideX(z, y) - 0.004), y, z]; }, s < 0);
@@ -223,7 +223,7 @@ export function rawBody(b: VehicleBuild, lod: 0 | 1 | 2): RawBody {
   // --- Interior (hero LOD only): enough to look right through the glass and from the driver's seat ------------------
   const driver: V3 = [0.35, sh.roofY - 0.27, lerp(sh.roofF, sh.roofR, 0.42)];
   if (lod === 0) {
-    const I = (h: string, gl = 0.15) => inn.color(h, gl), z1 = sh.cowlZ + 0.02, z0 = sh.deckZ, wi = beltX(0) - 0.05, y0 = 0.32;
+    const I = (h: string, gl = 0.15) => inn.color(h, gl), z1 = sh.cowlZ + 0.02, z0 = sh.deckZ, wi = beltX(0) - 0.05, y0 = 0.32 + up;
     I('#2a2a33'); const zc0 = F ? -0.95 : z0; inn.box(0, y0, (zc0 + z1) / 2, wi * 2, 0.04, z1 - zc0); if (sh.seats) I(sh.seats); for (const s of [1, -1]) inn.box(s * (wi - 0.01), 0.62, (zc0 + z1) / 2, 0.05, 0.56, z1 - zc0);
     I('#3a3a46'); inn.box(0, sh.cowlY - 0.13, z1 - 0.2, wi * 1.96, 0.26, 0.42, 0.94); inn.box(0, 0.45, z1 - 0.65, 0.2, 0.2, 0.9); inn.box(0, sh.deckY - 0.1, z0 + (sh.hatch ? 0.27 : 0.18), wi * (sh.hatch ? 1.8 : 1.9), 0.12, 0.44);
     I('#1a1a21'); inn.box(0.35, sh.cowlY - 0.02, z1 - 0.32, 0.38, 0.1, 0.16, 0.8);

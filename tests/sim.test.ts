@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { applySetup, sanitizeBuild, SETUPS, showBuild, tune } from '@shared/build.ts';
-import { CAR_IDS, CARS, type CarId } from '@shared/cars.ts';
+import { CAR_IDS, CARS, pressure, type CarId } from '@shared/cars.ts';
 import { BTN, DT, NO_INPUT, type Input } from '@shared/sim/input.ts';
 import { DriftScorer, PlayerSim, STATE_FLOATS, tick } from '@shared/sim/player.ts';
 import { S } from '@shared/sim/vehicle.ts';
@@ -18,7 +18,7 @@ function pad(id: CarId) {
 }
 
 /** What counts as normal for a vehicle: 0-100 km/h range in seconds (null: never gets there), top speed range in km/h. */
-const PACE: Partial<Record<CarId, [[number, number] | null, number, number]>> = { tofu: [[7, 11], 135, 165], tsubame: [[5, 8.5], 165, 195], virgola: [[5, 8], 165, 200], arany: [[5.5, 9.5], 175, 215], kurier: [[7, 12], 135, 165], bardi: [[7, 12], 140, 175], gls: [[7.5, 13], 125, 165], hajdu: [null, 80, 105], villam: [null, 40, 48] };
+const PACE: Partial<Record<CarId, [[number, number] | null, number, number]>> = { tofu: [[7, 11], 135, 165], tsubame: [[5, 8.5], 165, 195], virgola: [[5, 8], 165, 200], arany: [[5.5, 9.5], 175, 215], octavia: [[5, 8.5], 175, 215], golf5: [[4.5, 7.5], 180, 215], golf6: [[5, 8.5], 165, 205], matiz: [[10, 17], 110, 145], lada: [[8, 14], 120, 155], astra: [[6.5, 11], 150, 185], kurier: [[7, 12], 135, 165], bardi: [[7, 12], 140, 175], gls: [[7.5, 13], 125, 165], hajdu: [null, 80, 105], villam: [null, 40, 48] };
 const DRIFTERS = CAR_IDS.filter((c) => c !== 'hajdu' && c !== 'villam');
 describe('vehicle physics', () => {
   it.each(CAR_IDS)('%s accelerates, tops out and stops', (id) => {
@@ -43,6 +43,9 @@ describe('vehicle physics', () => {
     const a = pad('raijin'); a.run(1.5, () => ({ buttons: BTN.REV })); expect(a.car.s[S.RPM]).toBeGreaterThan(7000); expect(a.car.speed).toBeLessThan(0.5);
     const b = pad('kitsune'); b.run(2, () => ({ buttons: BTN.LAUNCH })); expect(Math.abs(b.car.s[S.RPM] - b.car.t.launchRpm)).toBeLessThan(700); b.run(2, () => ({ throttle: 1 }));
     const c = pad('kitsune'); c.run(2, () => ({ throttle: 1 })); expect(b.car.speed).toBeGreaterThan(c.car.speed * 1.08);
+  });
+  it('a supercharger pushes from low revs, long before a turbo wakes up', () => {
+    for (const id of ['charger', 'challenger', 'trackhawk'] as const) { expect(pressure(CARS[id], 0.2), id).toBeGreaterThan(0.55); expect(pressure(CARS[id], 0.2), id).toBeGreaterThan(pressure(CARS.raijin, 0.2) + 0.5); const a = pad(id); a.run(0.35, () => ({ throttle: 1 })); expect(a.car.s[S.BOOST], id).toBeGreaterThan(0.45); }
   });
   it('the Passat builds real boost while it is revved at a standstill', () => {
     const a = pad('arany'); let top = 0; a.run(2.5, () => ({ buttons: BTN.REV }), () => { top = Math.max(top, a.car.s[S.BOOST]); }); expect(top).toBeGreaterThan(0.6); expect(a.car.speed).toBeLessThan(0.5);

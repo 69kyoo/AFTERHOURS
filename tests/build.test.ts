@@ -4,10 +4,10 @@ import { CAR_IDS, CARS } from '@shared/cars.ts';
 import { sanitizeCharacter } from '@shared/character.ts';
 
 describe('vehicle configuration', () => {
-  it('has fifteen vehicles that genuinely differ', () => {
-    expect(CAR_IDS).toHaveLength(15);
+  it('has twenty-eight vehicles that genuinely differ', () => {
+    expect(CAR_IDS).toHaveLength(28);
     for (const k of ['mass', 'torque', 'redline', 'steerMax', 'gripF', 'springHz', 'wheelbase'] as const) expect(new Set(CAR_IDS.map((c) => CARS[c][k])).size, k).toBeGreaterThanOrEqual(8);
-    expect(new Set(CAR_IDS.map((c) => JSON.stringify(CARS[c].voice))).size).toBe(15); expect(new Set(CAR_IDS.map((c) => CARS[c].name)).size).toBe(15); for (const c of CAR_IDS) expect(CARS[c].name.length, c).toBeLessThanOrEqual(20);
+    expect(new Set(CAR_IDS.map((c) => JSON.stringify(CARS[c].voice))).size).toBe(28); expect(new Set(CAR_IDS.map((c) => CARS[c].name)).size).toBe(28); for (const c of CAR_IDS) expect(CARS[c].name.length, c).toBeLessThanOrEqual(20);
     expect(new Set(CAR_IDS.map((c) => CARS[c].drive))).toEqual(new Set(['AWD', 'RWD', 'FWD']));
   });
   it('clamps hostile builds into range', () => {
@@ -40,13 +40,14 @@ describe('vehicle configuration', () => {
     expect(up.torque).toBeGreaterThan(base.torque * 1.2); expect(up.gripR).toBeGreaterThan(base.gripR); expect(up.brakeF).toBeGreaterThan(base.brakeF); expect(up.brakeR).toBeGreaterThan(base.brakeR);
   });
   it('every tuning part and slider changes the physics or the sound, and none of them is a dead control', () => {
-    const SOUND: FieldKey[] = ['exhaustNote', 'spoolSound', 'spoolVol', 'valveSound', 'valveVol', 'alSound', 'alVol', 'alRate', 'alChaos', 'alFlame', 'alColor', 'alStyle', 'alLength', 'alCore', 'alEdge', 'alLinger', 'alSparks', 'alSmoke']; // heard or seen, covered by the audio and browser tests
+    const SOUND: FieldKey[] = ['exhaustNote', 'whineVol', 'spoolSound', 'spoolVol', 'valveSound', 'valveVol', 'alSound', 'alVol', 'alRate', 'alChaos', 'alFlame', 'alColor', 'alStyle', 'alLength', 'alCore', 'alEdge', 'alLinger', 'alSparks', 'alSmoke']; // heard or seen, covered by the audio and browser tests
     for (const [k, f] of Object.entries(FIELDS) as [FieldKey, Field][]) { if (!(TUNING as readonly string[]).includes(f.group) || SOUND.includes(k)) continue; const b = showBuild('boreal'); b.v.antilag = k === 'antilag' ? 0 : 2; const at = (x: number) => JSON.stringify(tune(sanitizeBuild({ ...b, v: { ...b.v, [k]: x } }))); expect(at(f.kind === 'num' ? f.min : 0), k).not.toBe(at(f.kind === 'num' ? f.max : 2)); }
   });
   it('an old on/off anti-lag switch becomes a level, and only useful settings are offered', () => {
     const b = showBuild('falke'); expect(sanitizeBuild({ ...b, v: { ...b.v, antilag: true } }).v.antilag).toBe(2); expect(sanitizeBuild({ ...b, v: { ...b.v, antilag: false } }).v.antilag).toBe(0);
     expect(offers(b, 'valveSound')).toBe(false); expect(offers(b, 'alRate')).toBe(false); expect(offers(b, 'split')).toBe(false); b.v.turbo = 1; b.v.antilag = 1; expect(offers(b, 'valveSound')).toBe(true); expect(offers(b, 'alRate')).toBe(true); expect(offers(showBuild('raijin'), 'split')).toBe(true); expect(offers(showBuild('villam'), 'antilag')).toBe(false);
   });
+  it('the supercharger whine is only offered on the cars that have one', () => { expect(CAR_IDS.filter((c) => offers(showBuild(c), 'whineVol'))).toEqual(['charger', 'challenger', 'trackhawk']); });
   it('a bigger turbo and more pressure give more power but arrive later', () => {
     const b = showBuild('kitsune'), at = (turbo: number, boost: number) => dyno(tune({ ...b, v: { ...b.v, turbo, boost } })); expect(at(3, 1).hp).toBeGreaterThan(at(1, 1).hp * 1.08); expect(at(3, 1).lag).toBeGreaterThan(at(1, 1).lag * 1.5); expect(at(1, 2).hp).toBeGreaterThan(at(1, 1).hp * 1.1); expect(at(1, 2).lag).toBeGreaterThan(at(1, 1).lag);
   });

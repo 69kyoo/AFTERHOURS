@@ -18,7 +18,7 @@ export class CarSound {
   }
   private voiced = '';
   /** Only a different car needs a new voice. Swapping parts keeps the engine running, so dragging a slider does not make it stutter. */
-  setBuild(b: VehicleBuild, seed: number) { if (this.voiced !== b.car) { this.voiced = b.car; this.node.port.postMessage({ voice: CARS[b.car].voice, seed }); } const v = b.v; Object.assign(this.params, { exhaust: v.exhaustP, turbo: v.turbo, spool: v.spoolSound, spoolVol: v.spoolVol, valve: v.valveSound, valveVol: v.valveVol, note: v.exhaustNote }); }
+  setBuild(b: VehicleBuild, seed: number) { if (this.voiced !== b.car) { this.voiced = b.car; this.node.port.postMessage({ voice: CARS[b.car].voice, seed }); } const v = b.v; Object.assign(this.params, { exhaust: v.exhaustP, turbo: v.turbo, spool: v.spoolSound, spoolVol: v.spoolVol, valve: v.valveSound, valveVol: v.valveVol, note: v.exhaustNote, whine: v.whineVol }); }
   /** `kind` 0 is an ordinary backfire, 1 to 5 an anti-lag bang. */
   pop(a: number, kind = 0) { this.node.port.postMessage({ pop: a, kind }); }
   /** `inside` muffles the exhaust when the camera sits in the cabin. */

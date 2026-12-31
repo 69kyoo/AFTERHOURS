@@ -9,6 +9,6 @@ export function hulls(c: CarSpec): RAPIER.ColliderDesc[] {
     case 'van': return [box(0.28, 1.05, -l, l), box(0.95, c.height - 0.04, -l + 0.02, l - c.length * 0.235, c.width - 0.08)];
     case 'bus': return [box(0.46, c.height - 0.03, -l, l, c.width, 0.2)];
     case 'scooter': return [box(0.2, 1.7, -0.5, 0.5, 0.5, 0.16)]; // rider included
-    default: return [box(0.26, 0.98, -l, l), RAPIER.ColliderDesc.cuboid(c.width * 0.36, 0.2, c.length * 0.2).setTranslation(0, 1.1, -0.2).setFriction(0.3)];
+    default: { const up = Math.max(0, c.height - 1.5); /* a tall car gets a taller body and a cabin on top of it */ return [box(0.26 + up * 0.5, 0.98 + up, -l, l), RAPIER.ColliderDesc.cuboid(c.width * 0.36, 0.2, c.length * 0.2).setTranslation(0, 1.1 + up, -0.2).setFriction(0.3)]; }
   }
 }

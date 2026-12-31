@@ -11,7 +11,7 @@ import { Geo } from '../render/geo.ts';
 
 /** What lights up in the x-ray view for each setting, and what for a whole section. */
 const FOCUS: Partial<Record<FieldKey, Group[]>> = {
-  engine: ['engine'], revLimit: ['engine'], limiter: ['ecu'], ecu: ['ecu'], exhaustP: ['exhaust'], exhaustNote: ['exhaust'], nitroKit: ['nitro'], turbo: ['turbo', 'cooler', 'pipes'], boost: ['turbo'], spoolSound: ['turbo'], spoolVol: ['turbo'], valveSound: ['valve'], valveVol: ['valve'],
+  engine: ['engine'], whineVol: ['engine'], revLimit: ['engine'], limiter: ['ecu'], ecu: ['ecu'], exhaustP: ['exhaust'], exhaustNote: ['exhaust'], nitroKit: ['nitro'], turbo: ['turbo', 'cooler', 'pipes'], boost: ['turbo'], spoolSound: ['turbo'], spoolVol: ['turbo'], valveSound: ['valve'], valveVol: ['valve'],
   trans: ['box'], gearSpread: ['box'], launchRpm: ['ecu'], finalDrive: ['diff'], diff: ['diff'], split: ['shafts', 'diff'], tires: ['brakes'], susp: ['susp'], stiffness: ['susp'], brakes: ['brakes'], brakeBias: ['brakes'], steerLock: ['rack'], driftHelp: ['rack', 'diff'], weight: ['bay', 'boot'],
 };
 const TAB: Record<string, Group[]> = { ENGINE: ['engine'], TURBO: ['turbo', 'cooler', 'pipes', 'valve'], ANTILAG: ['turbo', 'exhaust'], GEARS: ['box', 'shafts', 'diff'], HANDLING: ['susp', 'brakes', 'rack'], SETUPS: [] };

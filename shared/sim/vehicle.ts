@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Tuning } from '../build.ts';
+import { pressure } from '../cars.ts';
 import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import { hulls } from './hull.ts';
 import { BTN, type Input } from './input.ts';
@@ -139,7 +140,7 @@ export class VehicleSim {
     s[S.GEAR] = gear;
     const load = s[S.THROTTLE] * (s[S.LIMIT] > 0 ? 0.2 : 1);
     // A beast holds its boost on the limiter while it is being revved at a standstill.
-    let boostTarget = (c.voice.beast && neutral && still ? s[S.THROTTLE] : load) * smoothstep(0.28, 0.58, s[S.RPM] / t.redline);
+    let boostTarget = (c.voice.beast && neutral && still ? s[S.THROTTLE] : load) * pressure(c, s[S.RPM] / t.redline);
     // Anti-lag burns fuel in the manifold: the turbo keeps spinning with the throttle shut, and the engine brakes less for it.
     const bangs = t.alHold > 0 && gear > 0 && s[S.RPM] > t.redline * t.alFrom && (arming || (rev && still) ? t.alLaunch : throttle < 0.15 && t.alLift);
     if (bangs) boostTarget = Math.max(boostTarget, t.alHold);

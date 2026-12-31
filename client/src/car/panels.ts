@@ -7,7 +7,7 @@ import type { RawBody } from './body.ts';
 import { fineRoof } from './passat.ts';
 import { stamp } from './parts.ts';
 import { SWATCH, ATLAS } from './atlas.ts';
-import { TAILS } from './shapes.ts';
+import { tailOf } from './shapes.ts';
 
 /** What opens. The bits travel with the car, so everybody sees the same panel open. */
 export const PANEL = { HOOD: 1, BOOT: 2, DOOR: 4, OTHERS: 8 } as const;
@@ -25,7 +25,7 @@ interface Door { z0: number; z1: number; y0: number; side: 1 | -1; bit: number; 
 function carDoors(b: VehicleBuild, raw: RawBody) {
   const S = raw.surf!, h = S.sh, wb = S.wb, zA = S.fine ? 0.9 : h.cowlZ - 0.08, zC = -wb / 2 + S.Ra + 0.09, zm = lerp(h.cowlZ, h.deckZ, 0.44), glassRow = h.side ?? (h.doors === 4 ? [[0.045, 0.42], [0.45, 0.77], [0.79, 0.92]] : h.bPillar ? [[0.045, 0.51], [0.55, 0.9]] : [[0.04, 0.52], [0.53, 0.89]]);
   const mid = (i: number) => (glassRow[i][1] + (glassRow[i + 1]?.[0] ?? glassRow[i][1] + 0.03)) / 2, list = S.fine ? [[0.9, -0.1925, 0.006, 0.4435], [-0.1925, -0.95, 0.4435, 0.755]] : h.doors === 4 ? [[zA, zm - 0.01, 0.022, mid(0)], [zm - 0.01, Math.min(zC, h.deckZ + 0.55), mid(0), mid(1)]] : [[zA, Math.max(zC, lerp(h.cowlZ, h.deckZ, 0.55)), 0.022, mid(0)]];
-  const base = S.fine ? [0.785, -1.685] : [h.cowlZ, h.deckZ], top = S.fine ? [0.13, -1.17] : [h.roofF, h.roofR], edge = S.fine ? 1.39 : h.roofY - 0.055, y0 = 0.262, P: Panel[] = [], D: Door[] = [];
+  const base = S.fine ? [0.785, -1.685] : [h.cowlZ, h.deckZ], top = S.fine ? [0.13, -1.17] : [h.roofF, h.roofR], edge = S.fine ? 1.39 : h.roofY - 0.055, y0 = 0.262 + (h.lift ?? 0), P: Panel[] = [], D: Door[] = [];
   const line = (q: number) => { const a = lerp(base[0], base[1], q), t = lerp(top[0], top[1], q); return (y: number, z: number) => { const yb = S.ysh(clamp(a, S.zr, S.zf)); return z - lerp(a, t, (y - yb) / (edge - yb)); }; };
   const roof = (z: number) => (S.fine ? fineRoof(0.57, z) - 0.028 : edge + (0.012 + (h.arch ?? 0)) * Math.sin(Math.PI * clamp((top[0] - z) / (top[0] - top[1]), 0, 1)) - 0.012);
   list.forEach(([zf, zr, qf, qr], i) => { const lf = line(qf), lr = line(qr); for (const side of [1, -1] as const) {
@@ -38,7 +38,7 @@ function carEnds(raw: RawBody): Panel[] {
   const S = raw.surf!, h = S.sh, zc = S.fine ? 0.84 : h.cowlZ, bow = S.fine ? 0.2 : 0.13, P: Panel[] = [], ct = S.b.v.taillights === 1 ? 'quad' : S.b.v.taillights === 2 ? 'bar' : h.tail;
   const nose = (x: number) => S.warp(S.zf - (S.fine ? 0.05 : 0.075), Math.min(1, Math.abs(x) / S.xsh(S.zf)), 1), wide = (z: number) => S.w * lerp(0.8, 0.855, clamp((S.zf - z) / (S.zf - zc), 0, 1)), cowl = (x: number) => zc + 0.045 + bow * Math.max(0, 1 - (x / S.beltX(zc)) ** 2);
   P.push({ bit: PANEL.HOOD, at: [0, S.topY(zc + 0.06, 0.3) - 0.03, zc + 0.05], axis: 'x', angle: -0.98, kit: 'hood', regions: [[(_, y, z) => y - S.ysh(z) + 0.012, (_, y, z) => S.topY(z, 0) + 0.06 - y, (x, _, z) => z - cowl(x), (x, _, z) => nose(x) - z, (x, _, z) => wide(z) - Math.abs(x)]] });
-  const inner = S.fine ? 0.54 : Math.min(...TAILS[ct].flat().map((p) => Math.abs(p[0]))) - 0.018, lip = inner < 0.36 || ct === 'bar', deep = S.fine ? 0.685 : h.hatch ? 0.6 : 0.64;
+  const inner = S.fine ? 0.54 : Math.min(...tailOf(h, ct).flat().map((p) => Math.abs(p[0]))) - 0.018, lip = inner < 0.36 || ct === 'bar', deep = (S.fine ? 0.685 : h.hatch ? 0.6 : 0.64) + (h.lift ?? 0);
   if (h.hatch) {
     const e = h.roofY - 0.055, pil = h.tail === 'pillar' && ct === 'pillar' ? 0.79 : 0.955, yb = S.ysh(h.deckZ), W = (y: number) => lerp(S.beltX(h.deckZ), S.wr, clamp((y - yb) / (e - yb), 0, 1)) * pil, slab = (y: number) => lerp(h.deckZ, h.roofR, clamp((y - yb) / (e - yb), 0, 1));
     P.push({ bit: PANEL.BOOT, at: [0, e + 0.03, h.roofR - 0.03], axis: 'x', angle: 1.42, kit: 'boot', regions: [[(_, y) => y - yb + 0.004, (x, y) => e + 0.045 * (1 - Math.min(1, Math.abs(x) / S.wr) ** 3) - 0.009 - y, (x, y) => W(y) - Math.abs(x), (_, y, z) => slab(y) + 0.03 - z], [(_, y, z) => y - S.ysh(z) + 0.02, (_, y) => yb + 0.06 - y, (x) => W(yb) - Math.abs(x), (_, __, z) => h.deckZ + 0.012 - z], [(_, y) => y - deep, (_, y, z) => S.ysh(z) - 0.0199 - y, (x) => inner - Math.abs(x), (_, __, z) => S.zr + 0.3 - z]] });

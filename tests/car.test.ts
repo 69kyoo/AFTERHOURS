@@ -31,6 +31,7 @@ describe('Blender parts', () => {
   it('every car has an engine under the bonnet, and a turbo only when it is turbocharged', () => {
     for (const c of RIDES) { const b = showBuild(c), m = buildMech(b, raw(b)); for (const [n, g] of Object.entries(m.g)) sound(g, `${c} ${n}`); for (const n of ['engine', 'exhaust', 'box', 'susp', 'brakes'] as const) expect(m.g[n].idx.length, `${c} ${n}`).toBeGreaterThan(100); expect(m.moving.length, c).toBeGreaterThan(3); }
     const b = showBuild('falke'), r = raw(b); expect(buildMech(b, r).g.turbo.idx.length).toBe(0); b.v.turbo = 2; expect(buildMech(b, r).g.turbo.idx.length).toBeGreaterThan(100);
+    for (const c of ['charger', 'challenger', 'trackhawk'] as const) { const q = showBuild(c); expect(buildMech(q, raw(q)).spin.filter((x) => x.part === 'rotor').length, c).toBe(2); }
     const s = showBuild('villam'); expect(Object.values(buildScooterMech(s, rawBody(showBuild('kitsune'), 0).dims).g).some((g) => g.idx.length > 100)).toBe(true);
   }, 30000);
   it('upgrading an inside part changes what the x-ray shows', () => {

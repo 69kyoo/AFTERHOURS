@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANGS, NOTES, SPOOLS, VALVES } from '@shared/build.ts';
+import { BANGS, NOTES, showBuild, SPOOLS, VALVES } from '@shared/build.ts';
 import { CAR_IDS, CARS, type CarId } from '@shared/cars.ts';
 import { CarVoice, REST_PARAMS, type VoiceParams } from '../client/src/audio/dsp.ts';
 const SR = 32000;
@@ -21,6 +21,11 @@ describe('engine synthesis', () => {
   it('no two cars share a sound', () => {
     const P = CAR_IDS.map((id) => print(run(id, { rpm: Math.min(4000, CARS[id].redline * 0.8), speed: 8, throttle: 0.8, boost: 0.6 }, 0.5).o)); let least = 9;
     for (let i = 0; i < P.length; i++) for (let j = 0; j < i; j++) least = Math.min(least, Math.sqrt(P[i].reduce((s, x, k) => s + (x - P[j][k]) ** 2, 0) / P[i].length)); expect(least).toBeGreaterThan(0.2);
+  });
+  it('the supercharged cars whine: a tone locked to the crank, louder under load, set by its own slider', () => {
+    for (const id of ['charger', 'challenger', 'trackhawk'] as const) { const q = CARS[id].voice.blower!, tone = (rpm: number, p: Partial<VoiceParams> = {}) => { const o = run(id, { rpm, throttle: 1, ...p }, 0.5).o, f = (rpm / 60) * q.ratio * 4; return mag(o, f) + mag(o, f * 2.004) + mag(o, f * 3.01); };
+      for (const rpm of [3000, 5200]) expect(tone(rpm), id).toBeGreaterThan(tone(rpm, { whine: 0 }) * 3); expect(tone(5200), id).toBeGreaterThan(tone(5200, { throttle: 0 }) * 1.8); expect(tone(5200, { whine: 2 }), id).toBeGreaterThan(tone(5200) * 1.3); }
+    const loud = (id: CarId) => { const v = showBuild(id).v; return rms(run(id, { rpm: 6000, throttle: 1, boost: 0.9, exhaust: v.exhaustP, note: v.exhaustNote, turbo: v.turbo }, 0.5).o); }; expect(loud('supra')).toBeGreaterThan(Math.max(...(['raijin', 'boreal', 'golf5', 'octavia'] as const).map(loud))); // the loud one
   });
   it('the electric scooter is silent at rest, whirrs when it moves, rises with speed and has a bell', () => {
     const at = (rpm: number, throttle = 1) => run('villam', { rpm, throttle, speed: rpm / 340 }).o, top = (o: Float32Array) => { let b = 0, f0 = 0; for (let f = 80; f < 6000; f *= 1.01) { const e = mag(o, f); if (e > b) { b = e; f0 = f; } } return f0; };

@@ -178,6 +178,117 @@ def v8():
     for k, v in dict(top=(0, .405, 0), crank=(0, 0, 0), back=(0, 0, -L / 2), front=(0, .12, L / 2 + .09), turbo=(-.28, -.02, -.17), intake=(.26, .33, .3), valve=(.2, .32, .22), coolant=(.08, .22, L / 2 + .06), head=(0, .12, 0)).items(): p.anchor(k, *v)
 
 
+def lying(p, s, x, y, z, size, mat, turn=0):
+    """Lettering on top of a vee engine, read from the nose of the car."""
+    p.push(x, y, z, 0, turn, 0); p.push(0, 0, 0, -math.pi / 2); p.text(s, size, mat); p.pop(); p.pop()
+
+
+def vee(name, n, pitch, angle, w, cover, runner='cast', deck=.15, wide=.13):
+    """Block, two banks, headers and front drive of a vee engine. The space between the banks is left for the caller."""
+    p = Part(name); L = n * pitch + .05; zs = [(i - (n - 1) / 2) * pitch for i in range(n)]; p.box((0, .05, 0), (w, .2, L), 'iron', .01, 2); p.box((0, -.11, -.02), (w, .13, L * .9), 'black', .012, 2)
+    sn, cs = math.sin(angle), math.cos(angle)
+    def on(s, out, up): return (s * (sn * up + cs * out), .02 + cs * up - sn * out)  # out from the bank's axis, up along it
+    def side(s):
+        p.push(0, .02, 0, 0, 0, -s * angle); p.box((0, deck, 0), (wide, .16, L), 'iron', .008); p.box((0, deck + .1, 0), (wide * 1.12, .06, L * 1.01), 'cast', .006); cover(p, zs, L, deck + .13, s); p.pop()
+        a, b = on(s, wide * .56, deck + .1), on(s, wide * .95, deck + .06)
+        for z in zs: p.sweep([(a[0], a[1], z), (b[0], b[1], z), (b[0] + s * .01, b[1] - .1, z * .9), (s * (w * .5 + .1), -.08, z * .5 - .06)], .02, runner, 9, 5)
+        p.cyl((s * (w * .5 + .1), -.05, -L * .34), (s * (w * .5 + .1), -.13, -L * .34), .036, runner, 12)
+    p.both(side); y = .13; pulleys(p, L / 2 + .02, L, [(0, 0, .076), (.17, y, .036), (-.17, y, .044), (0, .19, .05)]); p.box((0, .09, L / 2 + .006), (w * 1.2, .3, .02), 'cast', .01, 2)
+    p.cyl((.17, y, L / 2 - .1), (.17, y, L / 2 + .015), .054, 'alu', 14); p.cyl((-.17, y, L / 2 - .1), (-.17, y, L / 2 + .015), .045, 'black', 14)
+    for k, v in dict(crank=(0, 0, 0), back=(0, 0, -L / 2), front=(0, .12, L / 2 + .09), turbo=(-(w * .5 + .1), -.09, -L * .34), coolant=(.08, .22, L / 2 + .06), head=(0, .12, 0)).items(): p.anchor(k, *v)
+    return p, zs, L
+
+
+def hemi():
+    """6.2 with the twin-screw blower sitting in the vee."""
+    def cover(p, zs, L, y, s):
+        p.box((0, y + .02, 0), (.15, .05, L), 'red', .014, 2, top=.84)
+        for z in zs: p.cyl((0, y + .035, z), (0, y + .062, z), .017, 'black', 10); p.box((0, y + .066, z), (.03, .016, .046), 'black', .004)
+        for i in range(5): p.bolt((s * .066, y + .012, lerp(-L * .44, L * .44, i / 4)), (0, 1, 0), .006)
+    p, zs, L = vee('eng_hemi', 4, .113, math.pi / 4, .21, cover, 'steel')
+    for s in (1, -1):
+        for z in zs: p.sweep([(s * .15, .235, z), (s * .11, .265, z), (s * .07, .26, z * .9)], .021, 'cast', 8, 3)
+        p.cyl((s * .152, .3, -L * .4), (s * .152, .3, L * .4), .011, 'chrome', 10)
+        p.box((s * .083, .345, -.02), (.04, .052, L * .84), 'alu', .01, 2)  # charge coolers either side of the rotors
+        for i in range(9): p.box((s * .105, .345, lerp(-L * .4, L * .34, i / 8)), (.006, .046, .008), 'cast', .002)
+        p.sweep([(s * .085, .345, L * .41), (s * .1, .345, L * .5), (s * .13, .29, L * .55), (s * .12, .2, L * .57)], .012, 'rubber', 8)
+    p.box((0, .322, -.02), (.16, .1, L * .92), 'cast', .016, 2); p.lathe((0, .345, -L * .46), (0, 0, 1), [(0, 0), (0, .05), (.015, .062), (L * .88, .062), (L * .9, .05), (L * .9, 0)], 'black', 20)
+    p.box((0, .4, -.02), (.2, .016, L * .84), 'red', .007, 2, top=.96)
+    for i in range(6): p.box((lerp(-.078, .078, i / 5), .409, -.02 - L * .2), (.008, .008, L * .36), 'red', .002)
+    lying(p, 'SUPERCHARGED', 0, .409, .1, .026, 'chrome'); lying(p, 'SRT', 0, .409, .045, .05, 'chrome'); lying(p, 'HEMI', 0, .409, .155, .022, 'chrome')
+    # snout, its own pulley and belt
+    p.lathe((0, .345, L * .43), (0, 0, 1), [(0, .055), (.03, .045), (.1, .034), (.115, .034), (.115, 0)], 'cast', 18); p.lathe((0, .345, L * .43 + .1), (0, 0, 1), [(0, 0), (0, .046), (.036, .046), (.036, .034), (.024, .03), (.024, 0)], 'chrome', 20)
+    z = L * .43 + .118; p.sweep([(-.05, .345, z), (-.072, .18, z), (-.077, .0, z)], .006, 'rubber', 6, 3); p.sweep([(.05, .345, z), (.072, .18, z), (.077, .0, z)], .006, 'rubber', 6, 3); p.lathe((0, 0, L / 2 + .05), (0, 0, 1), [(0, 0), (0, .08), (.034, .08), (.034, 0)], 'steel', 20)
+    # throttle at the back, drawn in from the side
+    p.sweep([(0, .345, -L * .46), (.0, .35, -L * .53), (.1, .355, -L * .55), (.2, .34, -L * .5)], .045, 'cast', 14); p.lathe((.2, .34, -L * .5), (1, -.1, .35), [(0, .046), (.02, .052), (.05, .052), (.05, 0)], 'alu', 16)
+    p.anchor('intake', .25, .335, -L * .48); p.anchor('top', 0, .413, 0); p.anchor('valve', .2, .34, .1); p.anchor('blower', 0, .345, -.02)
+
+
+def v12():
+    """Two straight sixes on one crank, with a runner for every cylinder crossing the vee."""
+    def cover(p, zs, L, y, s):
+        p.box((0, y + .022, 0), (.15, .052, L), 'gloss', .014, 2, top=.82)
+        for z in zs: p.box((0, y + .05, z), (.046, .014, .056), 'black', .004)
+        for i in range(7): p.bolt((s * .066, y + .012, lerp(-L * .45, L * .45, i / 6)), (0, 1, 0), .005)
+    p, zs, L = vee('eng_v12', 6, .092, math.pi / 6, .23, cover, 'burnt', .17, .12)
+    for s in (1, -1):
+        p.lathe((s * .088, .4, -L * .47), (0, 0, 1), [(0, 0), (0, .034), (.018, .047), (L * .9, .047), (L * .94, .036), (L * .94, 0)], 'alu', 18)
+        for z in zs: p.sweep([(s * .03, .245, z), (s * .02, .33, z), (s * .05, .385, z)], .021, 'alu', 9, 4); p.cyl((s * .04, .26, z), (s * .06, .3, z), .009, 'green', 8); p.ring((s * .088, .4, z - .006), (0, 0, 1), .046, .05, .012, 'cast', 18)
+        p.lathe((s * .088, .4, L * .47), (0, 0, 1), [(0, .034), (.02, .042), (.05, .042), (.05, .034), (.07, .034), (.07, 0)], 'cast', 16); p.box((s * .14, .4, L * .5), (.03, .04, .045), 'black')
+    p.box((0, .436, -.02), (.12, .02, L * .7), 'carbon', .007, 2); lying(p, 'V12', 0, .447, .12, .06, 'chrome'); lying(p, 'M POWER', 0, .447, .05, .026, 'chrome')
+    for i, m in enumerate(('blue', 'purple', 'red')): p.box((-.045 + i * .012, .448, -.12), (.01, .003, .12), m, 0)
+    p.sweep([(.088, .4, L * .47 + .06), (.1, .4, L * .56), (.2, .39, L * .58), (.27, .36, L * .5)], .034, 'black', 12); p.anchor('intake', .27, .36, L * .5); p.anchor('top', 0, .45, 0); p.anchor('valve', .2, .36, .2)
+
+
+def rotors():
+    """One screw of a supercharger, four lobes with a twist. Axis along z."""
+    p = Part('rotor'); R = .034
+    p.grid(32, 14, lambda i, j: (lambda a, r: (math.cos(a) * r, math.sin(a) * r, (j / 14 - .5) * .34))(i / 32 * TAU + j / 14 * 2.4, R * (.72 + .28 * math.cos(i / 32 * TAU * 4))), 'chrome', wrap=True); p.cyl((0, 0, -.2), (0, 0, .2), .01, 'steel', 10)
+
+
+def jz(p, zs, L, y, w):
+    for s in (1, -1): cams(p, L * .98, y, s * .064, .043, 'cast', 0)
+    p.box((0, y + .024, 0), (.075, .034, L * .92), 'black', .006, 2); label(p, 'TOYOTA', y + .043, .1, .034, 'chrome'); label(p, 'TWIN TURBO', y + .043, -.12, .022, 'chrome'); label(p, '3.0  24V', y + .047, 0, .02, 'red', .064); cap(p, .064, y + .04, L * .38); p.box((0, y + .0, L / 2 + .012), (.22, .1, .05), 'black', .014, 2)
+
+
+def audi20v(p, zs, L, y, w):
+    p.box((0, y + .02, 0), (w * 1.12, .05, L * .98), 'cast', .012, 2); p.box((.0, y + .056, 0), (w * 1.05, .028, L * .8), 'black', .012, 3, top=.94); label(p, '1.8 T', y + .071, 0, .055, 'chrome', -.02); label(p, '20V', y + .071, 0, .026, 'red', .055); cap(p, -.075, y + .045, L * .43)
+    for z in zs: p.box((-.0, y + .05, z), (.036, .05, .05), 'black', .004)
+
+
+def tfsi(txt, red=0):
+    def f(p, zs, L, y, w):
+        p.box((0, y + .02, 0), (w * 1.12, .05, L * .98), 'black', .012, 2); p.box((.02, y + .066, 0), (w * 1.5, .044, L * .92), 'black', .02, 3, top=.92); p.box((.02, y + .091, 0), (w * .5, .01, L * .8), 'gloss' if not red else 'red', .004, 2); label(p, txt, y + .097, 0, .05, 'chrome', .02)
+        ribs(p, -.085, y + .09, -L * .38, L * .38, 4, .05, 'gloss', .006); ribs(p, .125, y + .09, -L * .38, L * .38, 4, .05, 'gloss', .006); cap(p, -.1, y + .085, L * .4); p.cyl((.06, y + .02, -L / 2 - .05), (.06, y + .02, -L / 2), .035, 'alu', 12)
+    return f
+
+
+def lada(p, zs, L, y, w):
+    p.box((0, y + .018, 0), (w * .86, .046, L * .97), 'alu', .012, 2, top=.92); ribs(p, 0, y + .043, -L * .36, L * .36, 2, .09, 'alu', .006); label(p, 'ВАЗ', y + .043, 0, .036, 'cast'); cap(p, 0, y + .04, L * .36, 'steel'); leads(p, zs, .08, y - .02, .03, .05, L * .5, 'black')
+
+
+def lada_air(p, zs, L):
+    """The big round air cleaner over the carburettor."""
+    p.box((.2, .37, 0), (.09, .08, .1), 'alu', .006); p.lathe((.17, .42, 0), (0, 1, 0), [(0, .06), (.01, .13), (.02, .14), (.062, .14), (.07, .132), (.074, .05), (.074, 0)], 'black', 32); p.lathe((.17, .494, 0), (0, 1, 0), [(0, .022), (.008, .02), (.012, .008), (.012, 0)], 'chrome', 10)
+    for i in range(3): t = i / 3 * TAU + .4; p.bolt((.17 + math.cos(t) * .09, .493, math.sin(t) * .09), (0, 1, 0), .007, 'chrome')
+    p.sweep([(.17, .45, .13), (.17, .45, .2), (.2, .42, .26)], .026, 'black', 10); p.cyl((.3, .1, .12), (.3, .24, .12), .03, 'black', 12)
+
+
+def ecotec(p, zs, L, y, w):
+    for s in (1, -1): cams(p, L * .97, y, s * .06, .04, 'cast', 0)
+    p.box((0, y + .03, 0), (.06, .036, L * .94), 'black', .008, 2); label(p, 'ECOTEC', y + .05, 0, .034, 'chrome'); label(p, '16V', y + .046, L * .3, .02, 'chrome', .06); cap(p, .06, y + .036, -L * .36, 'yellow')
+
+
+def matiz(p, zs, L, y, w):
+    p.box((0, y + .018, 0), (w * .95, .046, L * .97), 'alu', .012, 2, top=.94); ribs(p, -.03, y + .042, -L * .38, L * .38, 3, .05, 'alu', .006); label(p, 'DAEWOO', y + .042, 0, .03, 'black', .035); cap(p, -.05, y + .04, L * .32); leads(p, zs, .06, y + .02, .02, .04, -L * .6, 'black')
+
+
+def vr6(p, zs, L, y, w):
+    p.box((0, y + .02, 0), (w * 1.2, .05, L * .98), 'cast', .012, 2); p.box((.0, y + .062, 0), (w * 1.35, .04, L * .9), 'black', .018, 3, top=.93); p.box((0, y + .084, 0), (w * .56, .01, L * .8), 'alu', .004, 2); label(p, 'VR6', y + .09, .06, .055, 'black'); label(p, '3.2', y + .09, -.1, .034, 'red')
+    for s in (1, -1): ribs(p, s * .1, y + .084, -L * .4, L * .4, 3, .03, 'gloss', .006)
+    cap(p, -.105, y + .08, L * .38)
+
+
 def itb_twins(p, zs, L):
     """Second factory turbo of the RB26, so the pair can be seen."""
     for z in (-.14, .14): p.volute((-.27, .17, z - .035), (0, 0, 1), .03, .008, .02, 'iron', .03, 8, 18, 2.2); p.volute((-.27, .17, z + .035), (0, 0, 1), .032, .008, .019, 'alu', .03, 8, 18, 1.2); p.cyl((-.27, .17, z - .03), (-.27, .17, z + .03), .024, 'cast', 12)
@@ -200,3 +311,5 @@ def build():
     straight('eng_rb26', 6, .108, rb26, plen='alu', px=.29, extra=itb_twins); straight('eng_m52', 6, .1, m52, plen='black', px=.27); straight('eng_b18', 4, .108, b18, exh='burnt'); straight('eng_sr20', 4, .108, sr20)
     straight('eng_k13', 4, .092, suzuki('cast', '1.3 16V', 'black'), w=.18, plen='black'); straight('eng_m15', 4, .096, suzuki('black', 'VVT', 'chrome'), w=.18, plen='black'); straight('eng_fire', 4, .096, punto, w=.18); straight('eng_pd', 4, .104, pd, plen='cast')
     straight('eng_tdi5', 5, .1, diesel('TDI', 'chrome'), plen='cast'); straight('eng_tdi4', 4, .1, diesel('TDI', 'chrome'), plen='black'); straight('eng_cdi', 4, .108, diesel('CDI', 'alu'), plen='cast'); straight('eng_bus', 6, .118, diesel('VOLVO', 'chrome'), w=.24, plen='cast', px=.28, r=.026); boxer(); v8(); moving()
+    straight('eng_2jz', 6, .108, jz, plen='alu', px=.29, extra=itb_twins); hemi(); v12(); rotors(); straight('eng_t20v', 4, .104, audi20v, plen='alu'); straight('eng_i3', 3, .092, matiz, w=.17, plen='black'); straight('eng_vr6', 6, .066, vr6, w=.24, plen='alu', px=.3, r=.019)
+    straight('eng_tfsi', 4, .104, tfsi('2.0 TFSI'), plen='black'); straight('eng_cr', 4, .104, diesel('2.0 TDI', 'chrome'), plen='alu'); straight('eng_tsi', 4, .104, tfsi('2.0 TSI', 1), plen='black'); straight('eng_vaz', 4, .098, lada, w=.18, plen='cast', px=.2, extra=lada_air); straight('eng_x16', 4, .1, ecotec, w=.19, plen='alu')

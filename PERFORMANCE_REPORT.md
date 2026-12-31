@@ -168,3 +168,18 @@ The previous release and this one, built and measured one after the other on the
 Speed is the same within what varies from run to run; the bots move, so triangle counts on the full street vary too. The cost is in triangles, about 26 MB more memory and 0.88 MB more to download. All six budgets pass. The first version drew the modelled parts up to 26 m away and took 7.1 ms with 352,832 triangles, so other cars now switch to the simpler model at 16 m. That run was made earlier than the two in the table.
 
 A car standing open or in x-ray takes about 40 to 53 draw calls and 50,000 to 108,000 triangles on its own. Cutting a body open takes 24 to 190 ms, once per car and build, the first time it is opened.
+
+## Thirteen more cars: before and after
+
+The previous release and this one, measured one after the other on the same machine, 16 players on one street.
+
+| | 15 vehicles | 28 vehicles |
+| --- | --- | --- |
+| Synced frame, ms | 6.8 | 6.9 |
+| Client CPU, ms | 3.14 | 2.89 |
+| Server tick, ms | 1.76 | 1.99 |
+| Frames per second, CPU 4x slower | 43 | 46 |
+| Triangles, full street | 360,352 | 269,408 |
+| JS heap, MB | 119 | 141 |
+
+One run each, and the bots drive differently every time, so only large differences mean anything; the triangle count depends on who is near the camera. There is no measurable change in speed. The part library grew from 0.88 MB to 1.2 MB to download. All six budgets pass.

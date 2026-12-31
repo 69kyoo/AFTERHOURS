@@ -5,9 +5,10 @@ export interface VoiceParams {
   rpm: number; throttle: number; boost: number; limit: number; shift: number; nitro: number; purge: number; skid: number; speed: number; horn: number;
   /** upgrade levels, 0..3 */ exhaust: number; turbo: number;
   /** Which spool, dump valve and exhaust note is fitted (indexes into SPOOL, VALVE and NOTE), and how loud the first two are. */ spool: number; spoolVol: number; valve: number; valveVol: number; note: number;
+  /** Supercharger level, 1 as built. */ whine: number;
   /** 0..1: a beast car being revved at a standstill. */ rage: number;
 }
-export const REST_PARAMS: VoiceParams = { rpm: 0, throttle: 0, boost: 0, limit: 0, shift: 0, nitro: 0, purge: 0, skid: 0, speed: 0, horn: 0, exhaust: 0, turbo: 0, spool: 0, spoolVol: 1, valve: 0, valveVol: 1, note: 0, rage: 0 };
+export const REST_PARAMS: VoiceParams = { rpm: 0, throttle: 0, boost: 0, limit: 0, shift: 0, nitro: 0, purge: 0, skid: 0, speed: 0, horn: 0, exhaust: 0, turbo: 0, spool: 0, spoolVol: 1, valve: 0, valveVol: 1, note: 0, whine: 1, rage: 0 };
 const TAU = Math.PI * 2, clip01 = (x: number) => Math.max(0, Math.min(1, x));
 
 /** Turbo spools, in the order of SPOOLS in build.ts. Pitch against the car's own whistle, how far it starts below full pitch, two partials with their ratio, breath, level, wobble; `belt` ties it to the crank instead of the boost. */
@@ -61,7 +62,7 @@ export class CarVoice {
   private seed: number; private dc = 0; private dcx = 0; private lp1 = 0; private lp2 = 0; private intake = new Svf(); private popEnv = 0; private popLp = 0; private popTone = 0; private hunt = 0; private huntT = 0;
   private wPh = 0; private wPh2 = 0; private wNoise = new Svf(); private flutT = -1; private flutAmp = 0; private flutPh = 0; private bovSvf = new Svf(); private lastThr = 0; private thud = 0; private thudPh = 0; private gearWhine = 0; private wasShift = 0;
   private sq = [new Svf(), new Svf()]; private sqPh = [0, 0]; private sqF = 0; private roll = 0; private purgeE = 0; private hiss = 0; private nEnv = 0; private nLp = 0; private hornPh = [0, 0]; private tick = 0; private cool = 0;
-  private motPh = 0; private motPh2 = 0; private torque = 0; private knock = 0; private knSvf = new Svf(); private airE = 0; private airLp = 0; private moving = false; private bell = 0; private bellT = 0; private bellPh = [0, 0, 0]; private boom = 0; private boomPh = 0; private growl = 0; private popDec = 0.011; private tail = 0; private tailLp = 0; private after = 0; private afterT = 0; private afterA = 0; private vib = 0; private reedPh = 0;
+  private motPh = 0; private motPh2 = 0; private torque = 0; private knock = 0; private knSvf = new Svf(); private airE = 0; private airLp = 0; private moving = false; private bell = 0; private bellT = 0; private bellPh = [0, 0, 0]; private boom = 0; private boomPh = 0; private growl = 0; private popDec = 0.011; private tail = 0; private tailLp = 0; private after = 0; private afterT = 0; private afterA = 0; private vib = 0; private reedPh = 0; private blow = [0, 0.3, 0.7]; private blowAir = new Svf(); private blowT = 0;
   constructor(readonly sr: number, readonly v: EngineVoice, seed = 1) {
     this.seed = (seed * 48271) >>> 0 || 1; this.fire = v.firing.map(([deg, bank]) => ({ at: deg / 720, bank, amp: 1 + (this.rand() - 0.5) * 2 * v.uneven })).sort((a, b) => a.at - b.at);
   }
@@ -118,6 +119,11 @@ export class CarVoice {
         this.tick *= 0.985; y += w * this.tick * this.tick * v.mech * 0.035 * (0.4 + rn); this.gearWhine = (this.gearWhine + s.speed * 21 * inv) % 1; y += Math.sin(this.gearWhine * TAU) * Math.min(1, s.speed / 30) * 0.006 * (0.4 + load);
       }
       if (this.tail > 0.002) { this.tail *= Math.exp(-inv / 0.16); this.tailLp += (w - this.tailLp) * 0.07; y += this.tailLp * this.tail * 1.5; } // a big bang rolls off the buildings
+      if (v.blower && s.rpm > 60) {
+        // Twin-screw supercharger: the four lobes chop the air, so the note is locked to the crank. Two rotors a hair apart in pitch give it the shimmer; the bypass shuts it up off the throttle.
+        const q = v.blower, f = (s.rpm / 60) * q.ratio * 4, lvl = Math.min(1, rn * 1.35); this.blowT += (load - this.blowT) * k2 * 0.6; const a = q.amp * p.whine * (0.014 + 0.3 * lvl ** 1.3 * (0.22 + 0.78 * this.blowT)), R = [1, 2.004, 3.01]; for (let j = 0; j < 3; j++) this.blow[j] = (this.blow[j] + f * R[j] * inv) % 1;
+        const w0 = this.blow[0] * TAU, w1 = this.blow[1] * TAU, w2 = this.blow[2] * TAU; y += (Math.sin(w0) * 0.5 + Math.sin(w1 + 0.5 * Math.sin(w0)) * 0.62 + Math.sin(w2) * 0.3) * a + this.blowAir.tick(w, Math.min(0.9, f * 1.6 * TAU * inv), 0.3) * a * q.air;
+      }
       if (T0 > 0) {
         if (SP.vib) this.vib = (this.vib + 6.5 * inv) % 1;
         const b = s.boost, size = 1 + p.turbo * 0.16, wf = SP.belt ? 180 + s.rpm * SP.belt * (7500 / redish) : (WH / size) * SP.hz * (SP.lo + (1 - SP.lo) * Math.sqrt(Math.max(0, b))) * (1 + SP.vib * Math.sin(this.vib * TAU)); this.wPh = (this.wPh + wf * inv) % 1; this.wPh2 = (this.wPh2 + wf * SP.r * inv) % 1; const amp = (SP.belt ? Math.min(1, rn * 1.6) ** 2 * (0.25 + 0.75 * load) : b * b) * T0 * (0.022 + p.turbo * 0.009) * SP.amp * p.spoolVol * (1 + (4.5 / SP.amp) * rage);
